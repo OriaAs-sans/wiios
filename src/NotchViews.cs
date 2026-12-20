@@ -485,7 +485,7 @@ namespace Wiios
                 float hv = HoverK("c:chip");
                 using (GraphicsPath p = RoundRect(chip, 10 * S)) g.FillPath(Br(W((int)(26 + 18 * hv))), p);
                 Glyph(g, "\uE7B8", vG9, W(200), new RectangleF(chip.X + 3 * S, chip.Y, 12 * S, chip.Height));
-                TextC(g, Shelf.Count.ToString(), vC11b, W(242), new RectangleF(chip.X + 13 * S, chip.Y, 14 * S, chip.Height));
+                TextC(g, Shelf.Count > 0 ? Shelf.Count.ToString() : "\u2193", vC11b, W(242), new RectangleF(chip.X + 13 * S, chip.Y, 14 * S, chip.Height));
                 x += 38 * S;
             }
             if (privacy != null && privacy.Mic) { PrivDot(g, x + 3 * S, cy, Orange); x += 16 * S; }
@@ -1212,6 +1212,8 @@ namespace Wiios
             bool shownBefore = vsp.ContainsKey("shelfhdr") && vsp["shelfhdr"].Frame >= vFrame - 1;
             Spr("shelfhdr", 0, SpTab);
             TextL(g, n > 0 ? "Rak \u00B7 " + n + " file" : "Rak", vT12, W(158), R(c, 0, 0, 200, 22));
+            if (Shelf.DownloadText != null && !dropHover)
+                TextL(g, Fit(Shelf.DownloadText, vC11, (W0 - 210) * S), vC11, Lerp(W(102), W(242), 0.6f), R(c, 110, 1, W0 - 210, 22));
             if (n > 0 && !dropHover)
             {
                 string lbl = "Hapus semua";

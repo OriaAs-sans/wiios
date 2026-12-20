@@ -31,13 +31,17 @@ namespace Wiios
             public string Title;
             public int SrcW = 16, SrcH = 9;
             public bool Minimized;
+            public string Exe = "";
             public Rectangle Cell, Box, TitleR;
         }
 
         const int MaxCards = 24, EscId = 0x4D43;
         static MissionControl current;
 
-        readonly List<Card> cards = new List<Card>();
+        readonly List<Card> cards = new List<Card>();   // semua jendela
+        List<Card> view = new List<Card>();              // yang tampil (disaring oleh kotak cari pengalih)
+        readonly bool switcher;
+        string filter = "";
         readonly VTimer fade = new VTimer();
         readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
         readonly bool appOnly;
@@ -50,13 +54,19 @@ namespace Wiios
         public static bool IsOpen { get { return current != null && !current.IsDisposed; } }
 
         // Hotkey / hot corner: buka, atau tutup bila sudah terbuka.
-        public static void Toggle(bool appOnly)
+        public static void Toggle(bool appOnly) { Open(appOnly, false); }
+
+        // Pengalih jendela (Ctrl+Alt+W): jendela urut terakhir dipakai, ketik untuk mencari.
+        public static void ToggleSwitcher() { Open(false, true); }
+
+        static void Open(bool appOnly, bool switcher)
         {
             if (IsOpen) { current.CloseNow(); return; }
-            if (!Settings.MissionOn || Quiet.FullScreen) return;   // tidak di atas game / layar penuh
+            if (switcher ? !Settings.SwitcherOn : !Settings.MissionOn) return;
+            if (Quiet.FullScreen) return;   // tidak di atas game / layar penuh
             try
             {
-                MissionControl m = new MissionControl(appOnly);
+                MissionControl m = new MissionControl(appOnly, switcher);
                 if (!m.Populate()) { m.Dispose(); return; }
                 current = m;
                 m.ShowIt();
@@ -70,9 +80,10 @@ namespace Wiios
             if (IsOpen && unchecked(Environment.TickCount - current.openedAt) > 1500 && Quiet.FullScreen) current.CloseNow();
         }
 
-        MissionControl(bool appOnly)
+        MissionControl(bool appOnly, bool switcher)
         {
             this.appOnly = appOnly;
+            this.switcher = switcher;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -96,9 +107,17 @@ namespace Wiios
             List<WinGroup> groups = WindowTracker.Groups();
             List<IntPtr> wins = new List<IntPtr>();
             IntPtr fg = Native.GetForegroundWindow();
-            if (appOnly)
+            if (switcher)
+            {   // urutan z dari atas = terakhir dipakai (jendela aktif pertama, sebelumnya kedua)
+                Native.EnumWindows(delegate (IntPtr h, IntPtr l)
+                {
+                    if (WindowTracker.IsAppWindow(h) && WindowTracker.InfoFor(h) != null) wins.Add(h);
+                    return true;
+                }, IntPtr.Zero);
+            }
+            else if (appOnly)
                 foreach (WinGroup g in groups) if (g.Windows.Contains(fg)) { wins.AddRange(g.Windows); break; }
-            if (wins.Count == 0)
+            if (wins.Count == 0 && !switcher)
                 foreach (WinGroup g in groups) wins.AddRange(g.Windows);
 
             IVirtualDesktopManager vdm = null;
@@ -117,10 +136,13 @@ namespace Wiios
                     c.Hwnd = w;
                     c.Title = WindowTracker.Title(w);
                     c.Minimized = Native.IsIconic(w);
+                    try { string[] inf = WindowTracker.InfoFor(w); if (inf != null && inf[0] != null) c.Exe = System.IO.Path.GetFileNameWithoutExtension(inf[0]); } catch { }
                     cards.Add(c);
                 }
             }
             finally { if (vdm != null) Marshal.ReleaseComObject(vdm); }
+            view = new List<Card>(cards);
+            if (switcher && view.Count > 1) hot = 1;   // pilihan awal: jendela sebelumnya, seperti Alt+Tab
             return cards.Count > 0;
         }
 
@@ -130,6 +152,7 @@ namespace Wiios
             hintFont = new Font("Segoe UI", 13f * S, FontStyle.Regular, GraphicsUnit.Pixel);
             openedAt = Environment.TickCount;
             Show();
+            CaptureGuard.Set(Handle, Settings.HideFromCapture);
             WindowTracker.Activate(Handle);
             escGrabbed = Native.RegisterHotKey(Handle, EscId, 0x4000 /* MOD_NOREPEAT */, 0x1B);   // hanya selama terbuka
             RegisterThumbs();
@@ -170,7 +193,8 @@ namespace Wiios
         // Kisi: jumlah kolom dipilih supaya thumbnail 16:9 terbesar yang muat.
         void LayoutCards()
         {
-            int n = cards.Count;
+            int n = view.Count;
+            if (n == 0) { UpdateThumbs(255); return; }
             int mx = (int)(60 * S), top = (int)(70 * S), bot = (int)(50 * S);
             int availW = ClientSize.Width - mx * 2, availH = ClientSize.Height - top - bot;
             int bestCols = 1; long bestScore = -1;
@@ -186,7 +210,7 @@ namespace Wiios
             int pad = (int)(14 * S), titleH = (int)(26 * S);
             for (int i = 0; i < n; i++)
             {
-                Card c = cards[i];
+                Card c = view[i];
                 int r = i / bestCols, col = i % bestCols;
                 int inRow = r == rowsN - 1 ? n - r * bestCols : bestCols;
                 int rowX = mx + (availW - inRow * cellW) / 2;   // baris terakhir di tengah
@@ -209,11 +233,12 @@ namespace Wiios
             foreach (Card c in cards)
             {
                 if (c.Thumb == IntPtr.Zero) continue;
+                bool shown = view.Contains(c);
                 Native.DWM_THUMBNAIL_PROPERTIES p = new Native.DWM_THUMBNAIL_PROPERTIES();
                 p.dwFlags = Native.DWM_TNP_RECTDESTINATION | Native.DWM_TNP_OPACITY | Native.DWM_TNP_VISIBLE | Native.DWM_TNP_SOURCECLIENTAREAONLY;
                 p.rcDestination.Left = c.Box.Left; p.rcDestination.Top = c.Box.Top;
                 p.rcDestination.Right = c.Box.Right; p.rcDestination.Bottom = c.Box.Bottom;
-                p.opacity = alpha; p.fVisible = true; p.fSourceClientAreaOnly = false;
+                p.opacity = alpha; p.fVisible = shown; p.fSourceClientAreaOnly = false;
                 if (Native.DwmUpdateThumbnailProperties(c.Thumb, ref p) != 0)
                 {   // jendela sumber sudah tertutup
                     Native.DwmUnregisterThumbnail(c.Thumb); c.Thumb = IntPtr.Zero; c.Minimized = true;
@@ -257,10 +282,12 @@ namespace Wiios
             {
                 mid.Alignment = StringAlignment.Center; mid.LineAlignment = StringAlignment.Center; mid.Trimming = StringTrimming.EllipsisCharacter;
                 one.Alignment = StringAlignment.Center; one.LineAlignment = StringAlignment.Center; one.Trimming = StringTrimming.EllipsisCharacter;
-                g.DrawString(appOnly ? "Jendela app ini" : "Semua jendela", hintFont, dim, new RectangleF(0, 22 * S, ClientSize.Width, 30 * S), mid);
-                for (int i = 0; i < cards.Count; i++)
+                string head = switcher ? (filter.Length == 0 ? "Ketik untuk mencari jendela" : "Cari: " + filter + "\u258F") : appOnly ? "Jendela app ini" : "Semua jendela";
+                g.DrawString(head, hintFont, switcher && filter.Length > 0 ? white : dim, new RectangleF(0, 22 * S, ClientSize.Width, 30 * S), mid);
+                if (view.Count == 0) g.DrawString("Tidak ada jendela yang cocok", hintFont, dim, new RectangleF(0, ClientSize.Height / 2f - 15 * S, ClientSize.Width, 30 * S), mid);
+                for (int i = 0; i < view.Count; i++)
                 {
-                    Card c = cards[i];
+                    Card c = view[i];
                     bool h = i == hot;
                     Rectangle halo = Rectangle.Inflate(c.Box, (int)(10 * S), (int)(10 * S));
                     halo.Height += (int)(34 * S);
@@ -278,7 +305,7 @@ namespace Wiios
                         }
                         g.DrawString("Diminimalkan", titleFont, dim, c.Box, mid);
                     }
-                    g.DrawString(c.Title.Length == 0 ? "(tanpa judul)" : c.Title, titleFont, white, c.TitleR, one);
+                    g.DrawString((c.Title.Length == 0 ? "(tanpa judul)" : c.Title) + (switcher && c.Exe.Length > 0 ? "  \u00B7  " + c.Exe : ""), titleFont, white, c.TitleR, one);
                 }
             }
         }
@@ -299,9 +326,9 @@ namespace Wiios
 
         int HitCard(Point pt)
         {
-            for (int i = 0; i < cards.Count; i++)
+            for (int i = 0; i < view.Count; i++)
             {
-                Rectangle halo = Rectangle.Inflate(cards[i].Box, (int)(10 * S), (int)(10 * S));
+                Rectangle halo = Rectangle.Inflate(view[i].Box, (int)(10 * S), (int)(10 * S));
                 halo.Height += (int)(34 * S);
                 if (halo.Contains(pt)) return i;
             }
@@ -327,7 +354,8 @@ namespace Wiios
 
         void Pick(int i)
         {
-            IntPtr target = cards[i].Hwnd;
+            if (i < 0 || i >= view.Count) return;
+            IntPtr target = view[i].Hwnd;
             Hide();   // langsung hilang: aktivasi tidak menunggu animasi
             Close();
             WindowTracker.Activate(target);
@@ -336,11 +364,14 @@ namespace Wiios
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (closing) return true;
-            int n = cards.Count;
+            int n = view.Count;
+            if (n == 0 && keyData != Keys.Escape && keyData != Keys.Back) return switcher ? base.ProcessCmdKey(ref msg, keyData) : true;
             switch (keyData)
             {
-                case Keys.Escape: CloseNow(); return true;
-                case Keys.Enter: case Keys.Space: if (hot >= 0) Pick(hot); return true;
+                case Keys.Escape: EscPressed(); return true;
+                case Keys.Back: if (switcher && filter.Length > 0) { filter = filter.Substring(0, filter.Length - 1); ApplyFilter(); } return true;
+                case Keys.Enter: if (hot >= 0) Pick(hot); else if (n == 1) Pick(0); return true;
+                case Keys.Space: if (switcher) return base.ProcessCmdKey(ref msg, keyData); if (hot >= 0) Pick(hot); return true;
                 case Keys.Right: case Keys.Tab: hot = hot < 0 ? 0 : (hot + 1) % n; Invalidate(); return true;
                 case Keys.Left: case Keys.Shift | Keys.Tab: hot = hot < 0 ? n - 1 : (hot - 1 + n) % n; Invalidate(); return true;
                 case Keys.Down: hot = hot < 0 ? 0 : Math.Min(n - 1, hot + RowLen()); Invalidate(); return true;
@@ -349,17 +380,47 @@ namespace Wiios
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        // Esc: di pengalih, pertama menghapus teks cari, baru menutup.
+        void EscPressed()
+        {
+            if (switcher && filter.Length > 0) { filter = ""; ApplyFilter(); }
+            else CloseNow();
+        }
+
+        // Ketik untuk mencari (hanya di pengalih, hanya saat jendelanya sendiri memegang fokus: bukan penangkapan ketikan global).
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            base.OnKeyPress(e);
+            if (!switcher || closing || char.IsControl(e.KeyChar) || filter.Length >= 40) return;
+            filter += e.KeyChar;
+            e.Handled = true;
+            ApplyFilter();
+        }
+
+        void ApplyFilter()
+        {
+            view = cards.FindAll(delegate (Card c)
+            {
+                return filter.Length == 0
+                    || c.Title.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0
+                    || c.Exe.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            });
+            hot = filter.Length > 0 && view.Count > 0 ? 0 : (view.Count > 1 ? 1 : (view.Count == 1 ? 0 : -1));
+            LayoutCards();
+            Invalidate();
+        }
+
         int RowLen()
         {
-            if (cards.Count < 2) return 1;
-            int y0 = cards[0].Cell.Y, k = 1;
-            while (k < cards.Count && cards[k].Cell.Y == y0) k++;
+            if (view.Count < 2) return 1;
+            int y0 = view[0].Cell.Y, k = 1;
+            while (k < view.Count && view[k].Cell.Y == y0) k++;
             return k;
         }
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0312 && m.WParam.ToInt32() == EscId) { CloseNow(); return; }   // WM_HOTKEY: Esc walau fokus belum sampai
+            if (m.Msg == 0x0312 && m.WParam.ToInt32() == EscId) { EscPressed(); return; }   // WM_HOTKEY: Esc walau fokus belum sampai
             if (m.Msg == 0x0006) { if ((m.WParam.ToInt32() & 0xFFFF) != 0) everActive = true; }   // WM_ACTIVATE
             base.WndProc(ref m);
         }

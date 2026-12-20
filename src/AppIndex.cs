@@ -81,7 +81,13 @@ namespace Wiios
             new[] { "Rapikan Desktop", "tidy", "rapikan desktop bersih folder" },
             new[] { "Pengaturan wiios", "settings", "pengaturan wiios settings dock menu bar" },
             new[] { "Tata jendela: kiri", "arrange-left", "tata jendela kiri snap" },
-            new[] { "Tata jendela: kanan", "arrange-right", "tata jendela kanan snap" }
+            new[] { "Tata jendela: kanan", "arrange-right", "tata jendela kanan snap" },
+            new[] { "Tata jendela: dua kolom", "arrange-2", "tata jendela dua kolom kiri kanan bagi snap" },
+            new[] { "Tata jendela: tiga", "arrange-3", "tata jendela tiga satu besar snap" },
+            new[] { "Tata jendela: empat", "arrange-4", "tata jendela empat kotak seperempat snap" },
+            new[] { "Kembalikan ukuran jendela", "arrange-undo", "kembalikan ukuran jendela undo tata sebelumnya" },
+            new[] { "Pemilih warna", "picker", "pemilih warna color picker eyedropper hex" },
+            new[] { "File baru dari templat", "newfile", "file baru dari templat berkas dokumen buat new file" }
         };
 
         static List<SearchItem> recent;
@@ -213,6 +219,9 @@ namespace Wiios
             }
             foreach (string[] c in commands)
             {
+                if (!Settings.ArrangeOn && c[1].StartsWith("arrange-")) continue;
+                if (!Settings.PickerOn && c[1] == "picker") continue;
+                if (!Settings.NewFileOn && c[1] == "newfile") continue;
                 int s = Score(c[0], c[2], q);
                 if (s <= 0) continue;
                 SearchItem it = new SearchItem();

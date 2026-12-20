@@ -37,6 +37,15 @@ pin / lepas pin, keluar.
 
 Bar dan dock otomatis bersembunyi saat ada aplikasi layar penuh (video, game).
 
+**Baru di 1.3** (analisis keamanan di [docs/keamanan](docs/keamanan)):
+- **Panel wiios tidak tampil di tangkap layar dan screen share** (pencarian, clipboard, notch). Bisa dimatikan.
+- **Jaga layar menyala lebih pintar:** aturan jam harian, selama app tertentu berjalan, dan saat charger dicolok, di Pengaturan > Fokus & daya.
+- **Tata beberapa jendela:** ketik tata jendela di pencarian (dua kolom, tiga, empat, kembalikan ukuran sebelumnya).
+- **Zona snap:** seret jendela sambil menahan Shift, lepas di tepi atau pojok layar.
+- **Tote:** unduhan dan screenshot terbaru masuk rak notch otomatis, dan unduhan yang berjalan tampil di notch.
+- **Alat bantu:** pemilih warna (ketik warna), file baru dari templat (ketik baru), jam dunia dan nomor minggu di menu jam.
+- **Pengalih jendela** (Ctrl + Alt + W): pratinjau semua jendela dengan kotak cari.
+
 **Baru di 1.2** (analisis keamanan tiap fitur ada di [docs/keamanan](docs/keamanan)):
 - **Mode senyap otomatis:** saat app layar penuh, game, presentasi, atau Jangan ganggu aktif, notch tidak mengintip, ikon Dock tidak memantul, gelombang dan efek jendela berhenti, dan hook mouse tidak dipasang. Saat Penghemat baterai Windows menyala, zoom Dock, genie, dan gelombang notch dimatikan sementara. Hanya membaca status Windows.
 - **Kecerahan monitor eksternal (DDC/CI):** slider per monitor di Pusat Kontrol, opsi samakan semua monitor, kontras opsional. Hanya kode VCP 0x10 dan 0x12 yang pernah ditulis.

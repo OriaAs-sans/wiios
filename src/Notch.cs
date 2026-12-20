@@ -19,6 +19,8 @@ namespace Wiios
     // Hemat: digambar hanya saat ada perubahan; tidak ada timer yang hidup saat diam.
     internal sealed partial class Notch : AlphaWindow
     {
+        protected override bool HideFromCapture { get { return true; } }
+
         enum View { Hidden, Compact, PeekTrack, PeekDone, PeekLevel, PeekCharge, Expanded }
 
         sealed class Btn { public string Id; public RectangleF R; public bool Enabled = true; }
@@ -119,6 +121,7 @@ namespace Wiios
             DragDrop += OnDragDrop;
             Shelf.Changed += PrewarmShelfIcons;   // sebelum OnShelfChanged: ikon siap sebelum notch melebar/bergerak
             Shelf.Changed += OnShelfChanged;
+            Shelf.ProgressChanged += OnShelfProgress;
             Media.Changed += OnMedia;
             Media.TrackChanged += OnTrack;
         }
@@ -901,7 +904,7 @@ namespace Wiios
         const int ShelfPerRow = 7;
         bool PrivacyOn { get { return privacy != null && (privacy.Mic || privacy.Cam); } }
         bool ShelfShown { get { return Settings.NotchShelf && (Shelf.Count > 0 || dropHover || shelfOnly); } }
-        bool ShelfChip { get { return Settings.NotchShelf && Shelf.Count > 0; } }
+        bool ShelfChip { get { return Settings.NotchShelf && (Shelf.Count > 0 || Shelf.DownloadText != null); } }
         float PrivRowH() { return PrivacyOn ? 36 : 0; }
         float ShelfH()
         {
@@ -1058,6 +1061,12 @@ namespace Wiios
             if (view == View.Expanded) Retarget();
             else if (view == View.Hidden || view == View.Compact) Settle();
             else Redraw();
+        }
+
+        // Teks unduhan berubah: gambar ulang hanya bila rak sedang terlihat.
+        void OnShelfProgress()
+        {
+            if (view != View.Hidden && !fsHidden && ScreenLive && !IsDisposed && IsHandleCreated) Redraw();
         }
 
         // Ikon rak diambil saat daftar berubah, bukan di tengah frame animasi (ukuran sama dengan DrawShelfBlock).
@@ -1330,6 +1339,7 @@ namespace Wiios
                 Media.Changed -= OnMedia;
                 Media.TrackChanged -= OnTrack;
                 Shelf.Changed -= OnShelfChanged;
+                Shelf.ProgressChanged -= OnShelfProgress;
                 Shelf.Changed -= PrewarmShelfIcons;
                 if (volWatch != null) { volWatch.Dispose(); volWatch = null; }
                 if (privacy != null) { privacy.Dispose(); privacy = null; }

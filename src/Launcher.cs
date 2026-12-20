@@ -9,6 +9,8 @@ namespace Wiios
     // Pencarian ala Spotlight di tengah atas layar. Dibuat saat dipanggil, dihancurkan 30 detik setelah ditutup.
     internal sealed class Launcher : AlphaWindow
     {
+        protected override bool HideFromCapture { get { return true; } }
+
         string query = "";
         bool pinMode;   // "Tambah app ke Dock": memilih app = menyimpannya di Dock, bukan membukanya
         List<SearchItem> results = new List<SearchItem>();
@@ -262,6 +264,30 @@ namespace Wiios
             return false;
         }
 
+        // "baru", "new", atau "baru kata" = file baru dari templat.
+        static bool IsNewQuery(string q, out string filter)
+        {
+            filter = "";
+            string t = q.Trim(), low = t.ToLowerInvariant();
+            if (!Settings.NewFileOn) return false;
+            if (low == "baru") return true;   // hanya awalan "baru": "new ..." sering nama app (New Outlook, New Teams)
+            if (low.StartsWith("baru ")) { filter = t.Substring(5).Trim(); return true; }
+            return false;
+        }
+
+        List<SearchItem> NewFileResults(string filter)
+        {
+            List<SearchItem> list = new List<SearchItem>();
+            foreach (string[] t in NewFile.Templates())
+            {
+                if (filter.Length > 0 && t[0].IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
+                SearchItem it = new SearchItem();
+                it.Name = t[0]; it.Launch = t[1]; it.Kind = "Templat"; it.Glyph = "\uE8A5"; it.Detail = "Buat di folder aktif";
+                list.Add(it);
+            }
+            return list;   // kosong = tidak ada templat yang cocok: pemanggil jatuh ke pencarian biasa
+        }
+
         List<SearchItem> ClipResults(string filter)
         {
             List<SearchItem> list = new List<SearchItem>();
@@ -306,7 +332,18 @@ namespace Wiios
 
         void Update2()
         {
-            string clipFilter;
+            string clipFilter, newFilter;
+            if (!pinMode && IsNewQuery(query, out newFilter))
+            {
+                List<SearchItem> tpl = NewFileResults(newFilter);
+                if (tpl.Count > 0)
+                {
+                    results = tpl;
+                    sel = 0;
+                    Relayout();
+                    return;
+                }
+            }
             if (!pinMode && IsClipQuery(query, out clipFilter))
             {
                 results = ClipResults(clipFilter);
@@ -431,6 +468,7 @@ namespace Wiios
             switch (it.Kind)
             {
                 case "Clipboard": ClipHistory.Paste(it.Tag as ClipEntry, prevFg, paste, plain); break;
+                case "Templat": NewFile.Create(it.Launch, prevFg); break;
                 case "Kalkulator": try { Clipboard.SetText(it.Launch); } catch { } break;
                 case "Aplikasi": AppIndex.RecordUse(it.Launch); Shell.Launch(it.Launch); break;
                 case "Jendela":

@@ -75,6 +75,8 @@ namespace Wiios
                 Quiet.Changed += OnQuietChanged;                            // mode senyap / Penghemat baterai
                 SystemEvents.PowerModeChanged += OnPowerChanged;
                 ClipHistory.Apply();                                        // pemantau clipboard dan pembersihan otomatis
+                Awake.Apply();                                              // aturan jaga layar menyala (jam, app, charger)
+                Tote.Apply();
                 // Logoff/shutdown tidak memicu ApplicationExit: kembalikan taskbar di sini juga.
                 SystemEvents.SessionEnded += OnSessionEnded;
                 Application.ApplicationExit += OnExit;
@@ -96,7 +98,8 @@ namespace Wiios
             hookProc = OnWinEvent; // simpan referensi supaya tidak dibuang GC
             hooks.Add(Native.SetWinEventHook(0x0003, 0x0003, IntPtr.Zero, hookProc, 0, 0, OutOfContext)); // foreground
             hooks.Add(Native.SetWinEventHook(0x0016, 0x0017, IntPtr.Zero, hookProc, 0, 0, OutOfContext)); // minimize start/end
-            hooks.Add(Native.SetWinEventHook(0x000B, 0x000B, IntPtr.Zero, hookProc, 0, 0, OutOfContext)); // selesai digeser (Dock per monitor)
+            hooks.Add(Native.SetWinEventHook(0x000A, 0x000A, IntPtr.Zero, hookProc, 0, 0, OutOfContext)); // mulai digeser (zona snap)
+            hooks.Add(Native.SetWinEventHook(0x000B, 0x000B, IntPtr.Zero, hookProc, 0, 0, OutOfContext)); // selesai digeser (Dock per monitor, zona snap)
             HookExplorer();
             HookLocation(Native.GetForegroundWindow());
         }
@@ -151,7 +154,8 @@ namespace Wiios
             if ((Native.GetWindowLong(hwnd, Native.GWL_STYLE) & Native.WS_CHILD) != 0) return;
             if (evt == 0x8002) { TaskbarHider.OnShown(hwnd); if (WindowTracker.IsAppWindow(hwnd)) dock.MarkDirty(); return; }
             // Selesai digeser/diubah ukuran: sekali per gerakan. Hanya Dock per monitor yang perlu (jendela bisa pindah monitor).
-            if (evt == 0x000B) { WindowFx.OnWindowChanged(hwnd); if (Monitors.Active) dock.MarkDirty(); return; }
+            if (evt == 0x000A) { SnapZones.Begin(hwnd); return; }
+            if (evt == 0x000B) { SnapZones.End(hwnd); WindowFx.OnWindowChanged(hwnd); if (Monitors.Active) dock.MarkDirty(); return; }
             // Geser/ubah ukuran memicu puluhan event per detik: hanya jendela aktif yang relevan.
             if (evt == 0x800B && hwnd != Native.GetForegroundWindow()) return;
             if (evt == 0x0016) WindowFx.OnMinimizeStart(hwnd); else if (evt == 0x0017) WindowFx.OnMinimizeEnd(hwnd);
@@ -218,6 +222,9 @@ namespace Wiios
                     }
                     ApplyNotch();
                     Quiet.Check();                  // pengaturan mode senyap berubah
+                    CaptureGuard.ApplyAll();        // sembunyi dari tangkap layar nyala/mati
+                    Awake.Apply();                  // aturan jaga layar menyala
+                    Tote.Apply();                   // unduhan dan screenshot terbaru masuk rak
                     ClipHistory.Apply();            // riwayat clipboard nyala/mati, batas waktu
                     bar.ApplyMission();             // hotkey Mission Control nyala/mati
                     if (notch != null && !notch.IsDisposed) notch.ApplySettings();   // OSD & ikuti monitor tanpa restart
@@ -370,6 +377,12 @@ namespace Wiios
                 case "settings": OpenSettings(); break;
                 case "arrange-left": Later(delegate { IntPtr f = Native.GetForegroundWindow(); if (WindowTracker.IsAppWindow(f)) WindowOps.Place(f, "left"); }); break;
                 case "arrange-right": Later(delegate { IntPtr f = Native.GetForegroundWindow(); if (WindowTracker.IsAppWindow(f)) WindowOps.Place(f, "right"); }); break;
+                case "arrange-2": Later(delegate { WindowArrange.Run("2"); }); break;
+                case "arrange-3": Later(delegate { WindowArrange.Run("3"); }); break;
+                case "arrange-4": Later(delegate { WindowArrange.Run("4"); }); break;
+                case "arrange-undo": Later(delegate { WindowArrange.Run("undo"); }); break;
+                case "picker": Later(delegate { ColorPicker.Open(); }); break;
+                case "newfile": Later(delegate { ShowNewFile(); }); break;
             }
         }
 
@@ -461,6 +474,13 @@ namespace Wiios
         {
             if (launcher == null || launcher.IsDisposed) launcher = new Launcher();
             launcher.OpenQuery("clip");
+        }
+
+        // Pencarian langsung berisi "baru" (daftar templat file baru).
+        public static void ShowNewFile()
+        {
+            if (launcher == null || launcher.IsDisposed) launcher = new Launcher();
+            launcher.OpenQuery("baru");
         }
 
         public static void ReimportPins()
@@ -569,7 +589,7 @@ namespace Wiios
 
         static void OnPowerChanged(object s, PowerModeChangedEventArgs e)
         {
-            try { bar.BeginInvoke(new MethodInvoker(Quiet.Check)); } catch { }
+            try { bar.BeginInvoke(new MethodInvoker(delegate { Quiet.Check(); Awake.Apply(); })); } catch { }
         }
 
         static void OnSessionEnded(object s, SessionEndedEventArgs e) { TaskbarHider.Restore(); WindowFx.Shutdown(); }

@@ -395,19 +395,28 @@ namespace Wiios
 
         // Mission Control: Ctrl+Alt+Bawah (semua jendela), Ctrl+Alt+Shift+Bawah (app aktif). Gagal daftar = diam-diam.
         [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
-        bool wtsOn, missionKeys;
+        bool wtsOn, missionKeys, switcherKeys;
         public void ApplyMission()
         {
             if (!isPrimary || !IsHandleCreated) return;
             bool want = Settings.MissionOn && Settings.MissionKeys;
-            if (want == missionKeys) return;
-            missionKeys = want;
-            if (want)
+            if (want != missionKeys)
             {
-                Native.RegisterHotKey(Handle, 14, 0x2 | 0x1 | 0x4000, 0x28);
-                Native.RegisterHotKey(Handle, 15, 0x2 | 0x1 | 0x4 | 0x4000, 0x28);
+                missionKeys = want;
+                if (want)
+                {
+                    Native.RegisterHotKey(Handle, 14, 0x2 | 0x1 | 0x4000, 0x28);
+                    Native.RegisterHotKey(Handle, 15, 0x2 | 0x1 | 0x4 | 0x4000, 0x28);
+                }
+                else { Native.UnregisterHotKey(Handle, 14); Native.UnregisterHotKey(Handle, 15); }
             }
-            else { Native.UnregisterHotKey(Handle, 14); Native.UnregisterHotKey(Handle, 15); }
+            bool sw = Settings.SwitcherOn && Settings.SwitcherKeys;
+            if (sw != switcherKeys)
+            {
+                switcherKeys = sw;
+                if (sw) Native.RegisterHotKey(Handle, 16, 0x2 | 0x1 | 0x4000, 0x57);   // Ctrl+Alt+W
+                else Native.UnregisterHotKey(Handle, 16);
+            }
         }
 
         void HotCorner(Point p)
@@ -456,7 +465,7 @@ namespace Wiios
             if (e.Button != MouseButtons.Left || id == null || id != was) return;
             Point below = new Point((int)HotRect(id).Left, WinRect.Height);
             // Menu yang barusan ditutup oleh klik di tombol yang sama: klik itu berarti "tutup", bukan "buka lagi".
-            if ((id == "win" || id == "app" || id == "battery") && OutsideClick.JustClosed("bar:" + id)) { hoverId = null; HoverChanged(); Redraw(); return; }
+            if ((id == "win" || id == "app" || id == "battery" || id == "clock") && OutsideClick.JustClosed("bar:" + id)) { hoverId = null; HoverChanged(); Redraw(); return; }
             switch (id)
             {
                 case "win": ShowMenu(SystemMenu(), below, "bar:win"); break;
@@ -474,12 +483,49 @@ namespace Wiios
                         Program.ShowControlCenter(WinRect.X + (int)qr.Right + (int)(60 * S), WinRect.Bottom + (int)(4 * S));
                         break;
                     }
-                case "clock": KeyInput.Win(0x4E); break;   // Win+N  (notifikasi & kalender)
+                case "clock":
+                    if (Settings.WeekNumber || Settings.WorldZones.Length > 0) ShowMenu(ClockMenu(), below, "bar:clock");   // jam dunia / nomor minggu
+                    else KeyInput.Win(0x4E);   // Win+N  (notifikasi & kalender)
+                    break;
                 case "battery": ShowMenu(BatteryMenu(), below, "bar:battery"); break;
             }
             hoverId = null;
             HoverChanged();
             Redraw();
+        }
+
+        // Menu jam: nomor minggu dan jam dunia (lokal, tanpa jaringan), lalu tautan ke notifikasi Windows.
+        static ContextMenu ClockMenu()
+        {
+            ContextMenu cm = new ContextMenu();
+            DateTime now = DateTime.Now;
+            if (Settings.WeekNumber)
+            {
+                int wk = System.Globalization.CultureInfo.CurrentCulture.Calendar.GetWeekOfYear(now, System.Globalization.CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+                MenuItem w = new MenuItem("Minggu ke-" + wk + " \u00B7 " + now.ToString("dddd, d MMMM yyyy")); w.Enabled = false; cm.MenuItems.Add(w);
+            }
+            int shown = 0;
+            foreach (string raw in Settings.WorldZones.Split(';'))
+            {
+                string id = raw.Trim();
+                if (id.Length == 0 || shown >= 5) continue;
+                try
+                {
+                    TimeZoneInfo tz = TimeZoneInfo.FindSystemTimeZoneById(id);
+                    string n = tz.DisplayName;
+                    int p = n.IndexOf(") ");
+                    if (p >= 0) n = n.Substring(p + 2);
+                    int c = n.IndexOf(',');
+                    if (c > 0) n = n.Substring(0, c);
+                    DateTime t = TimeZoneInfo.ConvertTime(now, tz);
+                    MenuItem z = new MenuItem(n + " \u00B7 " + t.ToString("ddd HH'.'mm")); z.Enabled = false; cm.MenuItems.Add(z);
+                    shown++;
+                }
+                catch { }   // ID zona tidak dikenal di PC ini: dilewati
+            }
+            if (cm.MenuItems.Count > 0) cm.MenuItems.Add("-");
+            cm.MenuItems.Add("Notifikasi dan kalender Windows", delegate { KeyInput.Win(0x4E); });
+            return cm;
         }
 
         // Menu baterai ala macOS: status di atas, tautan ke pengaturan di bawah.
@@ -650,6 +696,7 @@ namespace Wiios
                 int id = m.WParam.ToInt32();
                 if (id == 1) Program.ShowLauncher();
                 else if (id == 14 || id == 15) MissionControl.Toggle(id == 15);
+                else if (id == 16) MissionControl.ToggleSwitcher();
                 else if (id >= 10 && id <= 13)
                 {
                     IntPtr fg = Native.GetForegroundWindow();

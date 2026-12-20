@@ -506,11 +506,43 @@ namespace Wiios
             Page fokus = AddPage("Fokus & daya", "\uE7E8");
             fokus.Ctls.Add(new Toggle { Label = "Mode senyap otomatis", Help = "Saat app layar penuh, game, presentasi, atau Jangan ganggu aktif: notch tidak mengintip, ikon Dock tidak memantul, gelombang dan efek jendela berhenti.", Get = () => Settings.QuietAuto, Set = v => { Settings.QuietAuto = v; Settings.MarkUi("quietAuto"); } });
             fokus.Ctls.Add(new Toggle { Label = "Hemat saat Penghemat baterai menyala", Help = "Zoom Dock, animasi genie, dan gelombang notch dimatikan sementara. Kembali normal saat Penghemat baterai Windows mati.", Get = () => Settings.QuietPower, Set = v => { Settings.QuietPower = v; Settings.MarkUi("quietPower"); } });
+            fokus.Ctls.Add(new Toggle { Label = "Sembunyikan panel wiios dari tangkap layar", Help = "Pencarian (termasuk clipboard), notch, dan jendela wiios lain tidak terlihat di rekaman layar dan screen share. Menu bar dan Dock tetap terlihat.", Get = () => Settings.HideFromCapture, Set = v => { Settings.HideFromCapture = v; Settings.MarkUi("hideFromCapture"); } });
+            fokus.Ctls.Add(new Toggle { Label = "Jaga layar menyala saat charger dicolok", Help = "Layar tidak padam selama laptop tersambung ke listrik.", Get = () => Settings.AwakeCharger, Set = v => { Settings.AwakeCharger = v; Settings.MarkUi("awakeCharger"); } });
+            Btn awApps = new Btn { Label = "Jaga layar menyala selama app ini berjalan", Help = "Nama exe dipisah titik koma (contoh: vlc.exe;obs64.exe). Kosong = mati.", Text = "Edit…" };
+            awApps.Act = () =>
+            {
+                string r = AskText(this, "Jaga layar menyala", "Nama exe dipisah titik koma. Selama salah satunya berjalan, layar tidak padam.", Settings.AwakeApps);
+                if (r == null) return;
+                Settings.AwakeApps = Settings.CleanList(r.Trim(), ';', 300);
+                Settings.MarkUi("awakeApps");
+                Changed(awApps, "disimpan");
+            };
+            fokus.Ctls.Add(awApps);
+            fokus.Ctls.Add(new Info { Label = "App yang dipantau", Value = () => Settings.AwakeApps.Length == 0 ? "Tidak ada" : Settings.AwakeApps });
+            Btn awTime = new Btn { Label = "Jaga layar menyala pada jam tertentu", Help = "Tiap hari dari jam sampai jam (contoh: 08:00 sampai 17:00). Kosongkan untuk mematikan.", Text = "Atur…" };
+            awTime.Act = () =>
+            {
+                string r = AskText(this, "Jam jaga layar", "Tulis \"dari-sampai\" dengan jam 24 jam, contoh: 08:00-17:00. Kosongkan untuk mematikan.", Settings.AwakeFrom.Length == 0 ? "" : Settings.AwakeFrom + "-" + Settings.AwakeTo);
+                if (r == null) return;
+                string[] p = r.Trim().Split('-');
+                string a = p.Length == 2 ? Settings.CleanTime(p[0]) : "", b = p.Length == 2 ? Settings.CleanTime(p[1]) : "";
+                if (a.Length == 0 || b.Length == 0) { a = ""; b = ""; }
+                Settings.AwakeFrom = a; Settings.AwakeTo = b;
+                Settings.MarkUi("awakeFrom"); Settings.MarkUi("awakeTo");
+                Changed(awTime, a.Length == 0 ? "mati" : a + " sampai " + b);
+            };
+            fokus.Ctls.Add(awTime);
+            fokus.Ctls.Add(new Info { Label = "Jam saat ini", Value = () => Settings.AwakeFrom.Length == 0 ? "Mati" : Settings.AwakeFrom + " sampai " + Settings.AwakeTo });
+            fokus.Ctls.Add(new Toggle { Label = "Zona snap saat menyeret jendela", Help = "Seret jendela sambil menahan Shift: tepi kiri/kanan = setengah, pojok = seperempat, atas = penuh, bawah = sepertiga. Lepas untuk menaruh.", Get = () => Settings.SnapOn, Set = v => { Settings.SnapOn = v; Settings.MarkUi("snapOn"); } });
+            fokus.Ctls.Add(new Slider { Label = "Celah antar jendela", Help = "Dipakai zona snap dan perintah tata jendela.", Min = 0, Max = 16, Step = 2, Get = () => Settings.SnapGap, Set = v => { Settings.SnapGap = (int)v; Settings.MarkUi("snapGap"); }, Fmt = v => (int)v + " px" });
+            fokus.Ctls.Add(new Toggle { Label = "Perintah tata jendela", Help = "Ketik tata jendela di pencarian: dua kolom, tiga, empat, dan kembalikan ukuran sebelumnya.", Get = () => Settings.ArrangeOn, Set = v => { Settings.ArrangeOn = v; Settings.MarkUi("arrangeOn"); } });
             fokus.Ctls.Add(new Info { Label = "Yang dibaca", Help = "Hanya status layar penuh dan daya dari Windows. wiios tidak mengubah Penghemat baterai atau Jangan ganggu.", Value = () => "Hanya baca" });
 
             Page mission = AddPage("Mission Control", "\uE7C4");
             mission.Ctls.Add(new Toggle { Label = "Mission Control", Help = "Semua jendela tampil mengecil dalam kisi. Klik untuk pindah, Esc untuk menutup.", Get = () => Settings.MissionOn, Set = v => { Settings.MissionOn = v; Settings.MarkUi("missionOn"); } });
             mission.Ctls.Add(new Toggle { Label = "Pintasan keyboard", Help = "Ctrl + Alt + Bawah untuk semua jendela, Ctrl + Alt + Shift + Bawah untuk jendela app aktif. Matikan bila bentrok dengan app lain.", Get = () => Settings.MissionKeys, Set = v => { Settings.MissionKeys = v; Settings.MarkUi("missionKeys"); } });
+            mission.Ctls.Add(new Toggle { Label = "Pengalih jendela", Help = "Pratinjau semua jendela dengan kotak cari. Ketik untuk menyaring, Enter untuk pindah.", Get = () => Settings.SwitcherOn, Set = v => { Settings.SwitcherOn = v; Settings.MarkUi("switcherOn"); } });
+            mission.Ctls.Add(new Toggle { Label = "Pintasan pengalih jendela", Help = "Ctrl + Alt + W. Matikan bila bentrok dengan app lain.", Get = () => Settings.SwitcherKeys, Set = v => { Settings.SwitcherKeys = v; Settings.MarkUi("switcherKeys"); } });
             mission.Ctls.Add(new Info { Label = "Sudut layar", Help = "Pilih Mission Control atau Jendela app ini di Menu bar > Sudut layar.", Value = () => "Menu bar" });
 
             Page clip = AddPage("Clipboard", "\uE8C8");
@@ -533,6 +565,24 @@ namespace Wiios
             clip.Ctls.Add(exBtn);
             clip.Ctls.Add(new Info { Label = "Tambahan saat ini", Value = () => Settings.ClipExclude.Length == 0 ? "Tidak ada" : Settings.ClipExclude });
             clip.Ctls.Add(new Btn { Label = "Hapus semua riwayat", Help = "Termasuk item yang disematkan.", Text = "Hapus sekarang", Act = () => Notify(9), NeedsWiios = true });
+
+            Page tools = AddPage("Alat bantu", "\uE90F");
+            tools.Ctls.Add(new Toggle { Label = "Rak otomatis (Tote)", Help = "Unduhan dan screenshot terbaru masuk ke rak notch, dan unduhan yang berjalan tampil di notch. wiios hanya membaca nama dan ukuran berkas.", Get = () => Settings.ToteOn, Set = v => { Settings.ToteOn = v; Settings.MarkUi("toteOn"); } });
+            tools.Ctls.Add(new Toggle { Label = "Pemilih warna", Help = "Ketik warna di pencarian. Layar difoto sekali di memori saja selama pemilih terbuka.", Get = () => Settings.PickerOn, Set = v => { Settings.PickerOn = v; Settings.MarkUi("pickerOn"); } });
+            tools.Ctls.Add(new Toggle { Label = "File baru dari templat", Help = "Ketik baru di pencarian. Berkas dibuat di folder File Explorer yang aktif (atau Desktop), tidak pernah menimpa berkas yang ada.", Get = () => Settings.NewFileOn, Set = v => { Settings.NewFileOn = v; Settings.MarkUi("newFileOn"); } });
+            tools.Ctls.Add(new Btn { Label = "Folder templat", Help = "Taruh berkas templat milikmu di sini (maks 5 MB, bukan program atau skrip).", Text = "Buka", Act = () => { try { System.IO.Directory.CreateDirectory(NewFile.TemplateDir); Shell.Open(NewFile.TemplateDir); } catch { } } });
+            tools.Ctls.Add(new Toggle { Label = "Nomor minggu di menu jam", Help = "Klik jam di menu bar untuk melihatnya.", Get = () => Settings.WeekNumber, Set = v => { Settings.WeekNumber = v; Settings.MarkUi("weekNumber"); } });
+            Btn zonesBtn = new Btn { Label = "Jam dunia di menu jam", Help = "Pilih sampai 5 zona waktu. Dihitung lokal, tanpa internet.", Text = "Pilih…" };
+            zonesBtn.Act = () =>
+            {
+                string r = PickZones(this, Settings.WorldZones);
+                if (r == null) return;
+                Settings.WorldZones = Settings.CleanList(r, ';', 400);
+                Settings.MarkUi("worldZones");
+                Changed(zonesBtn, "disimpan");
+            };
+            tools.Ctls.Add(zonesBtn);
+            tools.Ctls.Add(new Info { Label = "Zona terpilih", Value = () => Settings.WorldZones.Length == 0 ? "Tidak ada" : (Settings.WorldZones.Split(';').Length + " zona") });
 
             Page ds = AddPage("Layar & suara", "\uE7F4");
             ds.Ctls.Add(new Toggle { Label = "Kecerahan monitor eksternal", Help = "Slider di Pusat Kontrol untuk monitor yang mendukung DDC/CI. Monitor yang tidak mendukung disembunyikan.", Get = () => Settings.DdcOn, Set = v => { Settings.DdcOn = v; Settings.MarkUi("ddcOn"); } });
@@ -627,6 +677,34 @@ namespace Wiios
             if (off) list.Add(num);
             list.Sort();
             Settings.DdcOff = string.Join(",", list.ConvertAll<string>(delegate (int n) { return n.ToString(); }).ToArray());
+        }
+
+        // Daftar zona waktu Windows dengan kotak centang (maksimum 5).
+        static string PickZones(IWin32Window owner, string current)
+        {
+            List<string> have = new List<string>(current.Split(';'));
+            using (Form f = new Form())
+            {
+                f.Text = "Jam dunia"; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
+                f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false; f.ClientSize = new Size(460, 380);
+                CheckedListBox lb = new CheckedListBox(); lb.CheckOnClick = true; lb.SetBounds(12, 12, 436, 320);
+                foreach (TimeZoneInfo tz in TimeZoneInfo.GetSystemTimeZones()) lb.Items.Add(new ZoneItem(tz), have.Contains(tz.Id));
+                lb.ItemCheck += delegate (object s, ItemCheckEventArgs e) { if (e.NewValue == CheckState.Checked && lb.CheckedItems.Count >= 5) e.NewValue = CheckState.Unchecked; };
+                Button ok = new Button(); ok.Text = "Simpan"; ok.DialogResult = DialogResult.OK; ok.SetBounds(278, 342, 80, 28);
+                Button no = new Button(); no.Text = "Batal"; no.DialogResult = DialogResult.Cancel; no.SetBounds(364, 342, 80, 28);
+                f.Controls.Add(lb); f.Controls.Add(ok); f.Controls.Add(no); f.AcceptButton = ok; f.CancelButton = no;
+                if (f.ShowDialog(owner) != DialogResult.OK) return null;
+                List<string> ids = new List<string>();
+                foreach (object o in lb.CheckedItems) ids.Add(((ZoneItem)o).Id);
+                return string.Join(";", ids.ToArray());
+            }
+        }
+
+        sealed class ZoneItem
+        {
+            public readonly string Id, Text;
+            public ZoneItem(TimeZoneInfo tz) { Id = tz.Id; Text = tz.DisplayName; }
+            public override string ToString() { return Text; }
         }
 
         // Kotak teks sederhana (hanya ada di proses Pengaturan).

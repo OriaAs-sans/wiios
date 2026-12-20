@@ -70,6 +70,21 @@ namespace Wiios
         public static bool DdcContrast;            // tampilkan slider kontras
         public static string DdcOff = "";          // nomor urut monitor yang dimatikan, dipisah ','
         public static bool AppVolume = true;       // volume per app di Pusat Kontrol
+        // ---- 1.3 ----
+        public static bool HideFromCapture = true; // panel wiios tidak tampil di tangkap layar / screen share
+        public static bool AwakeCharger;           // jaga layar menyala saat charger dicolok
+        public static string AwakeApps = "";       // jaga layar menyala selama app ini berjalan (nama exe, dipisah ';')
+        public static string AwakeFrom = "", AwakeTo = "";   // jaga layar menyala tiap hari dari jam ke jam (HH:mm), kosong = mati
+        public static bool ArrangeOn = true;       // perintah tata beberapa jendela
+        public static bool ToteOn = true;          // unduhan dan screenshot terbaru masuk rak notch
+        public static bool PickerOn = true;        // pemilih warna
+        public static bool NewFileOn = true;       // file baru dari templat
+        public static string WorldZones = "";      // jam dunia di menu jam: ID zona waktu Windows, dipisah ';'
+        public static bool WeekNumber;             // nomor minggu di menu jam
+        public static bool SwitcherOn = true;      // pengalih jendela dengan pratinjau
+        public static bool SwitcherKeys = true;    // hotkey Ctrl+Alt+W
+        public static bool SnapOn = true;          // zona snap saat menyeret jendela sambil menahan Shift
+        public static int SnapGap = 6;             // celah antar zona (px)
         static string CornerValue(string v)
         {
             v = v.ToLowerInvariant();
@@ -77,18 +92,26 @@ namespace Wiios
         }
 
         // Daftar dari berkas tak tepercaya: hanya karakter aman, panjang dibatasi.
+        // Jam "HH:mm" atau kosong.
+        internal static string CleanTime(string v)
+        {
+            DateTime t;
+            if (v != null && DateTime.TryParseExact(v.Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) return t.ToString("HH:mm", CultureInfo.InvariantCulture);
+            return "";
+        }
+
         internal static string CleanList(string v, char sep, int max)
         {
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             foreach (char c in v)
-                if (char.IsLetterOrDigit(c) || c == sep || c == '.' || c == '-' || c == '_' || c == ' ') sb.Append(c);
+                if (char.IsLetterOrDigit(c) || c == sep || c == ':' || c == '.' || c == '-' || c == '_' || c == ' ') sb.Append(c);
             string s = sb.ToString();
             return s.Length > max ? s.Substring(0, max) : s;
         }
 
         // Kunci yang boleh diubah aplikasi Pengaturan. Kunci lain (status taskbar asli, ikon desktop, impor)
         // dikelola proses wiios utama dan tidak pernah ditimpa dari Pengaturan.
-        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome", "quietauto", "quietpower", "missionon", "missionkeys", "clipon", "clipimages", "clipminutes", "clippinlock", "clipexclude", "ddcon", "ddcsync", "ddccontrast", "ddcoff", "appvolume" };
+        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome", "quietauto", "quietpower", "missionon", "missionkeys", "clipon", "clipimages", "clipminutes", "clippinlock", "clipexclude", "ddcon", "ddcsync", "ddccontrast", "ddcoff", "appvolume", "hidefromcapture", "awakecharger", "awakeapps", "awakefrom", "awaketo", "arrangeon", "toteon", "pickeron", "newfileon", "worldzones", "weeknumber", "switcheron", "switcherkeys", "snapon", "snapgap" };
 
         static readonly HashSet<string> dirtyUi = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static void MarkUi(string key) { dirtyUi.Add(key); }
@@ -156,6 +179,24 @@ namespace Wiios
                         case "ddccontrast": DdcContrast = v == "1"; break;
                         case "ddcoff": DdcOff = CleanList(v, ',', 60); break;
                         case "appvolume": AppVolume = v != "0"; break;
+                        case "hidefromcapture": HideFromCapture = v != "0"; break;
+                        case "awakecharger": AwakeCharger = v == "1"; break;
+                        case "awakeapps": AwakeApps = CleanList(v, ';', 300); break;
+                        case "awakefrom": AwakeFrom = CleanTime(v); break;
+                        case "awaketo": AwakeTo = CleanTime(v); break;
+                        case "arrangeon": ArrangeOn = v != "0"; break;
+                        case "toteon": ToteOn = v != "0"; break;
+                        case "pickeron": PickerOn = v != "0"; break;
+                        case "newfileon": NewFileOn = v != "0"; break;
+                        case "worldzones": WorldZones = CleanList(v, ';', 400); break;
+                        case "weeknumber": WeekNumber = v == "1"; break;
+                        case "switcheron": SwitcherOn = v != "0"; break;
+                        case "switcherkeys": SwitcherKeys = v != "0"; break;
+                        case "snapon": SnapOn = v != "0"; break;
+                        case "snapgap":
+                            int sg;
+                            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out sg)) SnapGap = Math.Max(0, Math.Min(16, sg));
+                            break;
                         case "origminanimate":
                             int om;
                             if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out om) && om >= -1 && om <= 1) OrigMinAnimate = om;
@@ -235,6 +276,21 @@ namespace Wiios
                 "ddcContrast=" + (DdcContrast ? "1" : "0"),
                 "ddcOff=" + DdcOff,
                 "appVolume=" + (AppVolume ? "1" : "0"),
+                "hideFromCapture=" + (HideFromCapture ? "1" : "0"),
+                "awakeCharger=" + (AwakeCharger ? "1" : "0"),
+                "awakeApps=" + AwakeApps,
+                "awakeFrom=" + AwakeFrom,
+                "awakeTo=" + AwakeTo,
+                "arrangeOn=" + (ArrangeOn ? "1" : "0"),
+                "toteOn=" + (ToteOn ? "1" : "0"),
+                "pickerOn=" + (PickerOn ? "1" : "0"),
+                "newFileOn=" + (NewFileOn ? "1" : "0"),
+                "worldZones=" + WorldZones,
+                "weekNumber=" + (WeekNumber ? "1" : "0"),
+                "switcherOn=" + (SwitcherOn ? "1" : "0"),
+                "switcherKeys=" + (SwitcherKeys ? "1" : "0"),
+                "snapOn=" + (SnapOn ? "1" : "0"),
+                "snapGap=" + SnapGap.ToString(CultureInfo.InvariantCulture),
                 "origMinAnimate=" + OrigMinAnimate.ToString(CultureInfo.InvariantCulture)
             };
         }

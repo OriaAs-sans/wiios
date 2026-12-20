@@ -13,12 +13,64 @@ namespace Wiios
     {
         public const int Max = 12;
 
-        internal sealed class Item { public string Path, Name; }
+        internal sealed class Item { public string Path, Name; public bool Auto; public DateTime Time = DateTime.Now; }   // Auto = dari Tote (unduhan/screenshot), tidak disimpan ke shelf.txt
 
         static readonly List<Item> items = new List<Item>();
         static bool loaded;
 
         public static event Action Changed;   // thread UI
+        public static event Action ProgressChanged;   // teks unduhan berubah (ringan: hanya menggambar ulang)
+        public static string DownloadText;            // "Mengunduh nama · 12,3 MB" atau null
+
+        // Unduhan berjalan: perubahan teks saja memicu ProgressChanged; muncul/hilangnya memicu Changed (tata letak).
+        public static void SetDownload(string text)
+        {
+            bool was = DownloadText != null, now = text != null;
+            if (text == DownloadText) return;
+            DownloadText = text;
+            Action h = was != now ? Changed : ProgressChanged;
+            if (h != null) h();
+        }
+
+        // Dari Tote: unduhan/screenshot terbaru. Hanya 5 item otomatis, kedaluwarsa 1 jam, tidak ditulis ke disk.
+        public static void AddAuto(string path)
+        {
+            EnsureLoaded();
+            string p = Valid(path, true);
+            if (p == null || IndexOf(p) >= 0) return;
+            ExpireAuto();
+            Item it = Make(p); it.Auto = true;
+            items.Insert(0, it);
+            int autos = 0;
+            for (int i = items.Count - 1; i >= 0; i--) if (items[i].Auto && ++autos > 5) items.RemoveAt(i);
+            while (items.Count > Max)
+            {
+                int last = items.FindLastIndex(delegate (Item x) { return x.Auto; });
+                items.RemoveAt(last >= 0 ? last : items.Count - 1);
+            }
+            Commit(false);   // item otomatis tidak ditulis ke shelf.txt: cukup kabari notch
+            ArmExpire();
+        }
+
+        static System.Windows.Forms.Timer expireTimer;
+
+        // Satu timer 5 menit, hanya hidup selama ada item otomatis: item kedaluwarsa (1 jam) hilang dari tampilan.
+        static void ArmExpire()
+        {
+            if (!items.Exists(delegate (Item x) { return x.Auto; })) { if (expireTimer != null) expireTimer.Stop(); return; }
+            if (expireTimer == null)
+            {
+                expireTimer = new System.Windows.Forms.Timer();
+                expireTimer.Interval = 300000;
+                expireTimer.Tick += delegate { if (ExpireAuto()) Commit(false); ArmExpire(); };
+            }
+            if (!expireTimer.Enabled) expireTimer.Start();
+        }
+
+        static bool ExpireAuto()
+        {
+            return items.RemoveAll(delegate (Item x) { return x.Auto && DateTime.Now - x.Time > TimeSpan.FromHours(1); }) > 0;
+        }
 
         static string FilePath { get { return System.IO.Path.Combine(Settings.Dir, "shelf.txt"); } }
 
@@ -131,6 +183,7 @@ namespace Wiios
         static bool pruning, pruneAgain;
         public static void Prune()
         {
+            ExpireAuto();
             SynchronizationContext ui = SynchronizationContext.Current;
             if (ui == null) { PruneNow(); return; }
             if (pruning) { pruneAgain = true; return; }
@@ -162,13 +215,16 @@ namespace Wiios
             if (items.Count != before) Commit();
         }
 
-        static void Commit()
+        static void Commit() { Commit(true); }
+
+        static void Commit(bool write)
         {
+            if (write)
             try
             {
                 Directory.CreateDirectory(Settings.Dir);
                 List<string> lines = new List<string>();
-                foreach (Item it in items) lines.Add(it.Path);
+                foreach (Item it in items) if (!it.Auto) lines.Add(it.Path);
                 File.WriteAllLines(FilePath, lines.ToArray());
             }
             catch (Exception e) { Program.Log(e); }

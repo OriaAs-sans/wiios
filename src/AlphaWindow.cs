@@ -43,11 +43,20 @@ namespace Wiios
 
         protected override bool ShowWithoutActivation { get { return NoActivate; } }
 
+        // true = jendela ini memuat isi pribadi (clipboard, catatan, notifikasi): disembunyikan dari tangkap layar bila diatur.
+        protected virtual bool HideFromCapture { get { return false; } }
+
+        internal void ApplyCapture()
+        {
+            if (IsHandleCreated && HideFromCapture) CaptureGuard.Set(Handle, Settings.HideFromCapture);
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
             UpdateDpi();
             Theme.AllowDarkMenus(Handle);
+            ApplyCapture();
         }
 
         protected void UpdateDpi()
