@@ -37,6 +37,14 @@ pin / lepas pin, keluar.
 
 Bar dan dock otomatis bersembunyi saat ada aplikasi layar penuh (video, game).
 
+**Baru di 1.2** (analisis keamanan tiap fitur ada di [docs/keamanan](docs/keamanan)):
+- **Mode senyap otomatis:** saat app layar penuh, game, presentasi, atau Jangan ganggu aktif, notch tidak mengintip, ikon Dock tidak memantul, gelombang dan efek jendela berhenti, dan hook mouse tidak dipasang. Saat Penghemat baterai Windows menyala, zoom Dock, genie, dan gelombang notch dimatikan sementara. Hanya membaca status Windows.
+- **Kecerahan monitor eksternal (DDC/CI):** slider per monitor di Pusat Kontrol, opsi samakan semua monitor, kontras opsional. Hanya kode VCP 0x10 dan 0x12 yang pernah ditulis.
+- **Riwayat clipboard 2.0:** sematkan item, tempel sebagai teks biasa (Alt+Enter), gambar (maks 10 / 20 MB), app yang dikecualikan, hapus otomatis setelah batas waktu dan saat Windows dikunci. Hanya di memori; format "jangan pantau" dan teks yang mirip token rahasia dilewati.
+- **Volume per app** di Pusat Kontrol: slider dan tombol bisu untuk app yang sedang bersuara (Core Audio resmi).
+- **Mission Control:** Ctrl + Alt + Bawah (semua jendela) atau Ctrl + Alt + Shift + Bawah (app aktif), atau lewat sudut layar. Klik untuk pindah, Esc untuk menutup.
+- Halaman Pengaturan baru: Fokus & daya, Mission Control, Clipboard, Layar & suara. Semua fitur bisa dimatikan.
+
 **Baru di 1.1:**
 - Notch dirombak total. Animasi kini mengikuti refresh layar (bukan timer 15 ms) dan memakai gerak pegas yang tetap
   mulus saat kursor bolak-balik di tengah animasi. Hanya bagian notch yang berubah yang digambar ulang, jadi lebih ringan.

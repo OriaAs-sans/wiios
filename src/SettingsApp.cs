@@ -503,6 +503,50 @@ namespace Wiios
             bar.Ctls.Add(Corner("Sudut kiri atas", "Dorong kursor ke pojok kiri atas.", () => Settings.HotCornerLeft, v => { Settings.HotCornerLeft = v; Settings.MarkUi("hotCornerLeft"); }));
             bar.Ctls.Add(Corner("Sudut kanan atas", "Dorong kursor ke pojok kanan atas.", () => Settings.HotCornerRight, v => { Settings.HotCornerRight = v; Settings.MarkUi("hotCornerRight"); }));
 
+            Page fokus = AddPage("Fokus & daya", "\uE7E8");
+            fokus.Ctls.Add(new Toggle { Label = "Mode senyap otomatis", Help = "Saat app layar penuh, game, presentasi, atau Jangan ganggu aktif: notch tidak mengintip, ikon Dock tidak memantul, gelombang dan efek jendela berhenti.", Get = () => Settings.QuietAuto, Set = v => { Settings.QuietAuto = v; Settings.MarkUi("quietAuto"); } });
+            fokus.Ctls.Add(new Toggle { Label = "Hemat saat Penghemat baterai menyala", Help = "Zoom Dock, animasi genie, dan gelombang notch dimatikan sementara. Kembali normal saat Penghemat baterai Windows mati.", Get = () => Settings.QuietPower, Set = v => { Settings.QuietPower = v; Settings.MarkUi("quietPower"); } });
+            fokus.Ctls.Add(new Info { Label = "Yang dibaca", Help = "Hanya status layar penuh dan daya dari Windows. wiios tidak mengubah Penghemat baterai atau Jangan ganggu.", Value = () => "Hanya baca" });
+
+            Page mission = AddPage("Mission Control", "\uE7C4");
+            mission.Ctls.Add(new Toggle { Label = "Mission Control", Help = "Semua jendela tampil mengecil dalam kisi. Klik untuk pindah, Esc untuk menutup.", Get = () => Settings.MissionOn, Set = v => { Settings.MissionOn = v; Settings.MarkUi("missionOn"); } });
+            mission.Ctls.Add(new Toggle { Label = "Pintasan keyboard", Help = "Ctrl + Alt + Bawah untuk semua jendela, Ctrl + Alt + Shift + Bawah untuk jendela app aktif. Matikan bila bentrok dengan app lain.", Get = () => Settings.MissionKeys, Set = v => { Settings.MissionKeys = v; Settings.MarkUi("missionKeys"); } });
+            mission.Ctls.Add(new Info { Label = "Sudut layar", Help = "Pilih Mission Control atau Jendela app ini di Menu bar > Sudut layar.", Value = () => "Menu bar" });
+
+            Page clip = AddPage("Clipboard", "\uE8C8");
+            clip.Ctls.Add(new Toggle { Label = "Riwayat clipboard", Help = "Ketik clip di pencarian. Hanya di memori: tidak pernah ditulis ke disk atau dikirim ke luar PC. Item yang ditandai pribadi oleh app (mis. pengelola sandi) dilewati.", Get = () => Settings.ClipOn, Set = v => { Settings.ClipOn = v; Settings.MarkUi("clipOn"); } });
+            clip.Ctls.Add(new Toggle { Label = "Simpan gambar", Help = "Maksimum 10 gambar atau 20 MB, hanya di memori.", Get = () => Settings.ClipImages, Set = v => { Settings.ClipImages = v; Settings.MarkUi("clipImages"); } });
+            int[] clipMin = { 5, 15, 30, 60, 0 };
+            clip.Ctls.Add(new Segmented { Label = "Hapus item otomatis setelah", Help = "Item yang tidak disematkan dibuang setelah waktu ini, dan saat Windows dikunci.", ForceWide = true, Options = new[] { "5 menit", "15 menit", "30 menit", "1 jam", "Tidak" },
+                Get = () => Math.Max(0, Array.IndexOf(clipMin, Settings.ClipMinutes)),
+                Set = i => { Settings.ClipMinutes = clipMin[i]; Settings.MarkUi("clipMinutes"); } });
+            clip.Ctls.Add(new Toggle { Label = "Hapus item yang disematkan saat Windows dikunci", Get = () => Settings.ClipPinLock, Set = v => { Settings.ClipPinLock = v; Settings.MarkUi("clipPinLock"); } });
+            Btn exBtn = new Btn { Label = "App yang dikecualikan", Help = "Selalu dikecualikan: KeePass, 1Password, Bitwarden, Dashlane, LastPass, NordPass, Enpass, Keeper, RoboForm. Tambahkan nama exe lain, pisahkan dengan titik koma.", Text = "Edit…" };
+            exBtn.Act = () =>
+            {
+                string r = AskText(this, "App yang dikecualikan", "Nama exe tambahan, dipisah titik koma (contoh: myvault.exe;secrets.exe). Clipboard dari app ini tidak pernah dicatat.", Settings.ClipExclude);
+                if (r == null) return;
+                Settings.ClipExclude = Settings.CleanList(r.Trim(), ';', 400);
+                Settings.MarkUi("clipExclude");
+                Changed(exBtn, "disimpan");
+            };
+            clip.Ctls.Add(exBtn);
+            clip.Ctls.Add(new Info { Label = "Tambahan saat ini", Value = () => Settings.ClipExclude.Length == 0 ? "Tidak ada" : Settings.ClipExclude });
+            clip.Ctls.Add(new Btn { Label = "Hapus semua riwayat", Help = "Termasuk item yang disematkan.", Text = "Hapus sekarang", Act = () => Notify(9), NeedsWiios = true });
+
+            Page ds = AddPage("Layar & suara", "\uE7F4");
+            ds.Ctls.Add(new Toggle { Label = "Kecerahan monitor eksternal", Help = "Slider di Pusat Kontrol untuk monitor yang mendukung DDC/CI. Monitor yang tidak mendukung disembunyikan.", Get = () => Settings.DdcOn, Set = v => { Settings.DdcOn = v; Settings.MarkUi("ddcOn"); } });
+            ds.Ctls.Add(new Toggle { Label = "Samakan semua monitor", Help = "Satu slider mengatur semua monitor eksternal.", Get = () => Settings.DdcSync, Set = v => { Settings.DdcSync = v; Settings.MarkUi("ddcSync"); } });
+            ds.Ctls.Add(new Toggle { Label = "Tampilkan slider kontras", Help = "Hanya untuk monitor yang mendukung.", Get = () => Settings.DdcContrast, Set = v => { Settings.DdcContrast = v; Settings.MarkUi("ddcContrast"); } });
+            for (int mi = 1; mi <= 3; mi++)
+            {
+                int num = mi;
+                ds.Ctls.Add(new Toggle { Label = "Layar " + num + " ikut diatur", Help = num == 1 ? "Nomor mengikuti urutan layar di Windows. Matikan untuk layar yang tidak ingin disentuh." : null,
+                    Get = () => !MonitorOff(num),
+                    Set = v => { SetMonitorOff(num, !v); Settings.MarkUi("ddcOff"); } });
+            }
+            ds.Ctls.Add(new Toggle { Label = "Volume per app di Pusat Kontrol", Help = "Daftar app yang sedang bersuara, dengan slider dan tombol bisu per app.", Get = () => Settings.AppVolume, Set = v => { Settings.AppVolume = v; Settings.MarkUi("appVolume"); } });
+
             Page desk = AddPage("Folder & Desktop", "");
             desk.Ctls.Add(new Btn { Label = "Rapikan Desktop", Help = "Jadikan shortcut Desktop folder di Dock. Bisa dikembalikan.", Text = "Rapikan…", Act = () => Notify(2), NeedsWiios = true });
             desk.Ctls.Add(new Btn { Label = "Folder hilang dari Dock?", Help = "Pasang lagi semua folder wiios ke Dock. Tidak ada yang dipindah.", Text = "Tampilkan folder", Act = () => Notify(6), NeedsWiios = true });
@@ -570,13 +614,45 @@ namespace Wiios
             catch (Exception ex) { Program.Log(ex); ShowToast("Gagal: " + ex.Message); }
         }
 
-        static readonly string[] cornerIds = { "none", "taskview", "desktop", "search", "notif" };
+        static bool MonitorOff(int num)
+        {
+            foreach (string p in Settings.DdcOff.Split(',')) { int n; if (int.TryParse(p.Trim(), out n) && n == num) return true; }
+            return false;
+        }
+
+        static void SetMonitorOff(int num, bool off)
+        {
+            List<int> list = new List<int>();
+            foreach (string p in Settings.DdcOff.Split(',')) { int n; if (int.TryParse(p.Trim(), out n) && n != num && n > 0) list.Add(n); }
+            if (off) list.Add(num);
+            list.Sort();
+            Settings.DdcOff = string.Join(",", list.ConvertAll<string>(delegate (int n) { return n.ToString(); }).ToArray());
+        }
+
+        // Kotak teks sederhana (hanya ada di proses Pengaturan).
+        static string AskText(IWin32Window owner, string title, string help, string initial)
+        {
+            using (Form f = new Form())
+            {
+                f.Text = title; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
+                f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = false; f.ClientSize = new Size(440, 150);
+                Label l = new Label(); l.Text = help; l.SetBounds(12, 10, 416, 52);
+                TextBox t = new TextBox(); t.Text = initial; t.MaxLength = 300; t.SetBounds(12, 68, 416, 24);
+                Button ok = new Button(); ok.Text = "Simpan"; ok.DialogResult = DialogResult.OK; ok.SetBounds(262, 106, 80, 28);
+                Button no = new Button(); no.Text = "Batal"; no.DialogResult = DialogResult.Cancel; no.SetBounds(348, 106, 80, 28);
+                f.Controls.Add(l); f.Controls.Add(t); f.Controls.Add(ok); f.Controls.Add(no);
+                f.AcceptButton = ok; f.CancelButton = no;
+                return f.ShowDialog(owner) == DialogResult.OK ? t.Text : null;
+            }
+        }
+
+        static readonly string[] cornerIds = { "none", "taskview", "desktop", "search", "notif", "mission", "appexpose" };
 
         static Segmented Corner(string label, string help, Func<string> get, Action<string> set)
         {
             return new Segmented
             {
-                Label = label, Help = help, Options = new[] { "Mati", "Semua jendela", "Desktop", "Cari", "Notifikasi" },
+                Label = label, Help = help, ForceWide = true, Options = new[] { "Mati", "Semua jendela", "Desktop", "Cari", "Notifikasi", "Mission Control", "Jendela app ini" },
                 Get = () => Math.Max(0, Array.IndexOf(cornerIds, get())),
                 Set = i => set(cornerIds[i])
             };

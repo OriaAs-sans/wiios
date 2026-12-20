@@ -19,8 +19,20 @@ namespace Wiios
             cp.Caption = Title;
             cp.Parent = (IntPtr)(-3);   // HWND_MESSAGE
             CreateHandle(cp);
-            Native.AddClipboardFormatListener(Handle);   // riwayat clipboard
+            SetClip(Settings.ClipOn);                    // riwayat clipboard (dilepas bila dimatikan di Pengaturan)
             AppSwitch.Register(Handle);                  // Alt+` pindah jendela dalam satu app
+            try { wts = WTSRegisterSessionNotification(Handle, 0 /* NOTIFY_FOR_THIS_SESSION */); } catch { wts = false; }   // kunci sesi: riwayat clipboard dibersihkan
+        }
+
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(IntPtr h);
+        bool wts, clipOn;
+
+        public void SetClip(bool on)
+        {
+            if (on == clipOn || Handle == IntPtr.Zero) return;
+            clipOn = on;
+            if (on) Native.AddClipboardFormatListener(Handle); else Native.RemoveClipboardFormatListener(Handle);
         }
 
         protected override void WndProc(ref Message m)
@@ -28,10 +40,11 @@ namespace Wiios
             if (Msg != 0 && m.Msg == (int)Msg)
             {
                 int code = m.WParam.ToInt32();
-                if (code >= 1 && code <= 8) Program.OnWiiosMessage(code);
+                if (code >= 1 && code <= 9) Program.OnWiiosMessage(code);
                 m.Result = (IntPtr)1;
                 return;
             }
+            if (m.Msg == 0x02B1 && m.WParam.ToInt32() == 7) { ClipHistory.OnLock(); return; }   // WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK
             if (m.Msg == 0x031D) { ClipHistory.OnUpdate(); return; }   // WM_CLIPBOARDUPDATE
             if (m.Msg == 0x0312)                                        // WM_HOTKEY
             {
@@ -45,7 +58,8 @@ namespace Wiios
         {
             if (Handle != IntPtr.Zero)
             {
-                Native.RemoveClipboardFormatListener(Handle);
+                SetClip(false);
+                if (wts) { try { WTSUnRegisterSessionNotification(Handle); } catch { } wts = false; }
                 AppSwitch.Unregister(Handle);
             }
             DestroyHandle();

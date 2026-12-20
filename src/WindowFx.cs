@@ -99,6 +99,7 @@ namespace Wiios
             if (!Native.IsWindowVisible(dock.Handle)) return false;   // ada app layar penuh (Program.SetFullscreen)
             int q;
             if (Native.SHQueryUserNotificationState(out q) == 0 && (q == 2 || q == 3 || q == 4)) return false;   // layar penuh / game / presentasi
+            if (Quiet.Active || Quiet.Lite) return false;   // mode senyap / Penghemat baterai: tanpa genie dan efek jendela
             bool anim;
             if (Native.SystemParametersInfoBool(SPI_GETCLIENTAREAANIMATION, 0, out anim, 0) && !anim) return false;   // "efek animasi" dimatikan
             return true;

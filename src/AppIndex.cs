@@ -13,6 +13,8 @@ namespace Wiios
         public string IconKey;   // sumber ikon bila beda dari Launch (mis. jendela terbuka: ikon aplikasinya)
         public IntPtr IconWindow;
         public int Score;
+        public object Tag;                           // riwayat clipboard: ClipEntry asalnya
+        public System.Drawing.Bitmap Thumb;          // riwayat clipboard: thumbnail gambar
     }
 
     // Sumber data pencarian: semua app (shell:AppsFolder = isi "All apps" Start Menu, termasuk app Store),

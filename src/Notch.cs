@@ -204,7 +204,7 @@ namespace Wiios
         // Visualizer hanya bergerak saat lagu benar-benar diputar dan diizinkan di Pengaturan.
         bool BarsWanted()
         {
-            if (!Settings.NotchBars || media == null || !media.Playing || fsHidden || view == View.Hidden || ReduceMotion || !ScreenLive) return false;
+            if (!Settings.NotchBars || media == null || !media.Playing || fsHidden || view == View.Hidden || ReduceMotion || !ScreenLive || Quiet.Active || Quiet.Lite) return false;
             if (view == View.Expanded) return HomeShowsMedia();
             if (DateTime.Now <= barsUntil || view == View.PeekTrack) return true;
             // kompak: hidup terus saat tersambung listrik; dengan baterai hanya saat kursor di atasnya (hemat)
@@ -340,6 +340,7 @@ namespace Wiios
 
         void ShowPeek(View v, int ms)
         {
+            if ((v == View.PeekTrack || v == View.PeekCharge) && Quiet.Active) return;   // mode senyap: tidak mengintip
             Go(v);
             peekTimer.Stop(); peekTimer.Interval = ms; peekTimer.Start();
         }
@@ -1301,6 +1302,15 @@ namespace Wiios
             if (!hide) KeepAboveBar();
             UpdateSecondTick();   // stopwatch/progres lagu: berhenti selama layar penuh, jalan lagi setelahnya
             if (!hide) ShowPendingDone();   // timer fokus selesai selama layar penuh: beri tahu sekarang
+        }
+
+        // Mode senyap / Penghemat baterai berubah: hentikan gelombang yang tidak lagi diizinkan.
+        public void ApplyQuiet()
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            if (!BarsWanted()) barsTick.Stop();
+            UpdateBars();
+            if (view != View.Hidden && !fsHidden && ScreenLive) Redraw();
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]

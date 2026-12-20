@@ -55,15 +55,40 @@ namespace Wiios
         public static bool AllMonitors = false;    // menu bar dan Dock juga di monitor lain
         public static bool NotchHome = true;       // notch lebar berisi tab: Musik, Kalender, Catatan, Pintasan
         public static bool FirstRunDone;           // panduan singkat sudah pernah ditampilkan
+        // ---- 1.2 ----
+        public static bool QuietAuto = true;       // mode senyap saat layar penuh / presentasi / jangan ganggu
+        public static bool QuietPower = true;      // hemat efek saat Penghemat baterai Windows menyala
+        public static bool MissionOn = true;       // Mission Control
+        public static bool MissionKeys = true;     // hotkey Ctrl+Alt+Bawah (semua jendela), Ctrl+Alt+Shift+Bawah (app aktif)
+        public static bool ClipOn = true;          // riwayat clipboard
+        public static bool ClipImages = true;      // gambar ikut disimpan (hanya memori)
+        public static int ClipMinutes = 30;        // item non-pin dibuang setelah N menit (0 = tanpa batas)
+        public static bool ClipPinLock;            // pin ikut dihapus saat sesi dikunci
+        public static string ClipExclude = "";     // exe tambahan yang dikecualikan, dipisah ';'
+        public static bool DdcOn = true;           // kecerahan monitor eksternal (DDC/CI)
+        public static bool DdcSync;                // geser satu monitor = semua monitor ikut
+        public static bool DdcContrast;            // tampilkan slider kontras
+        public static string DdcOff = "";          // nomor urut monitor yang dimatikan, dipisah ','
+        public static bool AppVolume = true;       // volume per app di Pusat Kontrol
         static string CornerValue(string v)
         {
             v = v.ToLowerInvariant();
-            return v == "taskview" || v == "desktop" || v == "search" || v == "notif" ? v : "none";
+            return v == "taskview" || v == "desktop" || v == "search" || v == "notif" || v == "mission" || v == "appexpose" ? v : "none";
+        }
+
+        // Daftar dari berkas tak tepercaya: hanya karakter aman, panjang dibatasi.
+        internal static string CleanList(string v, char sep, int max)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            foreach (char c in v)
+                if (char.IsLetterOrDigit(c) || c == sep || c == '.' || c == '-' || c == '_' || c == ' ') sb.Append(c);
+            string s = sb.ToString();
+            return s.Length > max ? s.Substring(0, max) : s;
         }
 
         // Kunci yang boleh diubah aplikasi Pengaturan. Kunci lain (status taskbar asli, ikon desktop, impor)
         // dikelola proses wiios utama dan tidak pernah ditimpa dari Pengaturan.
-        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome" };
+        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome", "quietauto", "quietpower", "missionon", "missionkeys", "clipon", "clipimages", "clipminutes", "clippinlock", "clipexclude", "ddcon", "ddcsync", "ddccontrast", "ddcoff", "appvolume" };
 
         static readonly HashSet<string> dirtyUi = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static void MarkUi(string key) { dirtyUi.Add(key); }
@@ -114,6 +139,23 @@ namespace Wiios
                         case "allmonitors": AllMonitors = v == "1"; break;
                         case "notchhome": NotchHome = v != "0"; break;
                         case "firstrundone": FirstRunDone = v == "1"; break;
+                        case "quietauto": QuietAuto = v != "0"; break;
+                        case "quietpower": QuietPower = v != "0"; break;
+                        case "missionon": MissionOn = v != "0"; break;
+                        case "missionkeys": MissionKeys = v != "0"; break;
+                        case "clipon": ClipOn = v != "0"; break;
+                        case "clipimages": ClipImages = v != "0"; break;
+                        case "clippinlock": ClipPinLock = v == "1"; break;
+                        case "clipminutes":
+                            int cm;
+                            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out cm)) ClipMinutes = cm == 5 || cm == 15 || cm == 60 || cm == 0 ? cm : 30;
+                            break;
+                        case "clipexclude": ClipExclude = CleanList(v, ';', 400); break;
+                        case "ddcon": DdcOn = v != "0"; break;
+                        case "ddcsync": DdcSync = v == "1"; break;
+                        case "ddccontrast": DdcContrast = v == "1"; break;
+                        case "ddcoff": DdcOff = CleanList(v, ',', 60); break;
+                        case "appvolume": AppVolume = v != "0"; break;
                         case "origminanimate":
                             int om;
                             if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out om) && om >= -1 && om <= 1) OrigMinAnimate = om;
@@ -179,6 +221,20 @@ namespace Wiios
                 "allMonitors=" + (AllMonitors ? "1" : "0"),
                 "notchHome=" + (NotchHome ? "1" : "0"),
                 "firstRunDone=" + (FirstRunDone ? "1" : "0"),
+                "quietAuto=" + (QuietAuto ? "1" : "0"),
+                "quietPower=" + (QuietPower ? "1" : "0"),
+                "missionOn=" + (MissionOn ? "1" : "0"),
+                "missionKeys=" + (MissionKeys ? "1" : "0"),
+                "clipOn=" + (ClipOn ? "1" : "0"),
+                "clipImages=" + (ClipImages ? "1" : "0"),
+                "clipMinutes=" + ClipMinutes.ToString(CultureInfo.InvariantCulture),
+                "clipPinLock=" + (ClipPinLock ? "1" : "0"),
+                "clipExclude=" + ClipExclude,
+                "ddcOn=" + (DdcOn ? "1" : "0"),
+                "ddcSync=" + (DdcSync ? "1" : "0"),
+                "ddcContrast=" + (DdcContrast ? "1" : "0"),
+                "ddcOff=" + DdcOff,
+                "appVolume=" + (AppVolume ? "1" : "0"),
                 "origMinAnimate=" + OrigMinAnimate.ToString(CultureInfo.InvariantCulture)
             };
         }

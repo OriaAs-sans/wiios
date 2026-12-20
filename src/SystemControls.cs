@@ -56,6 +56,19 @@ namespace Wiios
 
         public bool Available { get { return vol != null; } }
 
+        // Dipakai AppAudio: satu kelas COM enumerator saja (dua kelas ComImport ber-CLSID sama membuat cast gagal).
+        internal static object OpenSessionManager(out object enumeratorObj, out object deviceObj)
+        {
+            enumeratorObj = null; deviceObj = null;
+            enumeratorObj = new MMDeviceEnumeratorCo();
+            IMMDevice dev;
+            if (((IMMDeviceEnumerator)enumeratorObj).GetDefaultAudioEndpoint(0, 1, out dev) != 0 || dev == null) return null;
+            deviceObj = dev;
+            Guid iid = typeof(IAudioSessionManager2).GUID;
+            object o;
+            return dev.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero, out o) == 0 ? o : null;
+        }
+
         public Audio() : this(0) { }
 
         // flow: 0 = keluaran (speaker), 1 = masukan (mikrofon). Perangkat bawaan Windows untuk peran multimedia.

@@ -217,7 +217,13 @@ namespace Wiios
 
                     float icon = 26 * S;
                     RectangleF ir = new RectangleF(r.X + 18 * S, r.Y + (r.Height - icon) / 2, icon, icon);
-                    if (it.Glyph != null) g.DrawString(it.Glyph, glyphF, nb, new RectangleF(ir.X - 2 * S, r.Y, icon + 4 * S, r.Height), left);
+                    if (it.Thumb != null)
+                    {   // gambar dari riwayat clipboard: thumbnail muat di kotak ikon, rasio dipertahankan
+                        float k = Math.Min(icon / it.Thumb.Width, icon / it.Thumb.Height);
+                        float tw = it.Thumb.Width * k, th = it.Thumb.Height * k;
+                        g.DrawImage(it.Thumb, new RectangleF(ir.X + (icon - tw) / 2, ir.Y + (icon - th) / 2, tw, th));
+                    }
+                    else if (it.Glyph != null) g.DrawString(it.Glyph, glyphF, nb, new RectangleF(ir.X - 2 * S, r.Y, icon + 4 * S, r.Height), left);
                     else
                     {
                         Bitmap bmp = IconCache.Get(it.IconKey ?? it.Launch, it.IconWindow, 32);
@@ -259,15 +265,26 @@ namespace Wiios
         List<SearchItem> ClipResults(string filter)
         {
             List<SearchItem> list = new List<SearchItem>();
-            foreach (ClipEntry e in ClipHistory.Entries)
+            // Item yang disematkan di atas, lalu yang terbaru.
+            List<ClipEntry> ordered = new List<ClipEntry>();
+            foreach (ClipEntry e in ClipHistory.Entries) if (e.Pinned) ordered.Add(e);
+            foreach (ClipEntry e in ClipHistory.Entries) if (!e.Pinned) ordered.Add(e);
+            foreach (ClipEntry e in ordered)
             {
-                if (filter.Length > 0 && e.Text.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
+                if (filter.Length > 0)
+                {
+                    if (e.IsImage ? "gambar".IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) < 0
+                                  : e.Text.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
+                }
                 SearchItem it = new SearchItem();
-                it.Name = ClipHistory.OneLine(e.Text);
-                it.Launch = e.Text;
+                it.Name = e.IsImage ? "Gambar " + e.W + " x " + e.H : ClipHistory.OneLine(e.Text);
+                it.Launch = e.IsImage ? "" : e.Text;
+                it.Tag = e;
+                it.Thumb = e.Thumb;
                 it.Kind = "Clipboard";
-                it.Detail = "Clipboard · " + ClipHistory.Ago(e.Time);
-                it.Glyph = "\uE8C8";
+                it.Detail = (e.Pinned ? "Disematkan · " : "Clipboard · ") + ClipHistory.Ago(e.Time);
+                it.Glyph = e.IsImage ? null : e.Pinned ? "\uE840" : "\uE8C8";   // E840 = pin
+                if (e.IsImage && e.Thumb == null) it.Glyph = "\uEB9F";
                 list.Add(it);
                 if (list.Count >= MaxRows - 1) break;
             }
@@ -333,8 +350,18 @@ namespace Wiios
                     if (query.Length > 0) { query = ""; Update2(); } else Close2();
                     return true;
                 case Keys.Enter: Execute(); return true;
-                case Keys.Shift | Keys.Enter: Execute(false); return true;   // riwayat clipboard: salin saja, tanpa menempel
-                case Keys.Control | Keys.Enter: PinSelected(); return true;   // simpan app terpilih di Dock
+                case Keys.Shift | Keys.Enter: Execute(false, false); return true;   // riwayat clipboard: salin saja, tanpa menempel
+                case Keys.Alt | Keys.Enter: Execute(true, true); return true;       // riwayat clipboard: tempel sebagai teks biasa
+                case Keys.Control | Keys.Enter: PinSelected(); return true;   // simpan app terpilih di Dock / sematkan item clipboard
+                case Keys.Control | Keys.P: PinSelected(); return true;
+                case Keys.Delete:
+                    if (sel >= 0 && sel < results.Count && results[sel].Kind == "Clipboard" && IsClipView())
+                    {
+                        ClipHistory.Remove(results[sel].Tag as ClipEntry);
+                        KeepSel();
+                        return true;
+                    }
+                    break;
                 case Keys.Down:
                 case Keys.Tab:
                     if (results.Count > 0) { sel = (sel + 1) % results.Count; Redraw(); }
@@ -374,14 +401,26 @@ namespace Wiios
         {
             if (sel < 0 || sel >= results.Count) return;
             SearchItem it = results[sel];
+            if (it.Kind == "Clipboard") { ClipHistory.TogglePin(it.Tag as ClipEntry); KeepSel(); return; }   // sematkan / lepas sematan
             if (it.Kind != "Aplikasi" && it.Kind != "File terbaru") return;
             Close2();
             Program.PinToDock(it.Launch);
         }
 
-        void Execute() { Execute(true); }
+        bool IsClipView() { string f; return !pinMode && IsClipQuery(query, out f); }
 
-        void Execute(bool paste)
+        // Muat ulang daftar tanpa kehilangan baris terpilih.
+        void KeepSel()
+        {
+            int keep = sel;
+            Update2();
+            sel = Math.Max(0, Math.Min(keep, results.Count - 1));
+            Redraw();
+        }
+
+        void Execute() { Execute(true, false); }
+
+        void Execute(bool paste, bool plain)
         {
             if (sel < 0 || sel >= results.Count) return;
             if (pinMode) { PinSelected(); return; }
@@ -391,7 +430,7 @@ namespace Wiios
             Close2();
             switch (it.Kind)
             {
-                case "Clipboard": ClipHistory.CopyAndPaste(it.Launch, prevFg, paste); break;
+                case "Clipboard": ClipHistory.Paste(it.Tag as ClipEntry, prevFg, paste, plain); break;
                 case "Kalkulator": try { Clipboard.SetText(it.Launch); } catch { } break;
                 case "Aplikasi": AppIndex.RecordUse(it.Launch); Shell.Launch(it.Launch); break;
                 case "Jendela":

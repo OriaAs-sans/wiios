@@ -258,7 +258,8 @@ namespace Wiios
             // Win7+: hook yang pernah time-out dilepas diam-diam oleh Windows tanpa kabar. Pasang ulang tiap panel dibuka.
             if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
             if (proc == null) proc = HookProc;
-            hook = Native.SetWindowsHookEx(14 /* WH_MOUSE_LL */, proc, Native.GetModuleHandle(null), 0);
+            // Mode senyap (game / layar penuh): tanpa hook mouse global, cukup poll 30 ms selama panel terbuka.
+            if (!Quiet.Active) hook = Native.SetWindowsHookEx(14 /* WH_MOUSE_LL */, proc, Native.GetModuleHandle(null), 0);
             // Jaring pengaman: hook bisa dilepas Windows tanpa kabar bila thread UI sempat sibuk.
             // Poll murah ini hanya hidup selama ada panel terbuka; deteksi ganda tidak berbahaya.
             wasDown = AnyButtonDown();   // tombol yang masih ditekan saat panel dibuka bukan "klik di luar"
@@ -271,6 +272,12 @@ namespace Wiios
             }
             wasDown = AnyButtonDown();
             poll.Start();
+        }
+
+        // Mode senyap menyala: cabut hook mouse yang sedang terpasang (poll tetap menutup panel saat klik di luar).
+        public static void DropHook()
+        {
+            if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
         }
 
         static void Release()

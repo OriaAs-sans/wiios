@@ -839,6 +839,7 @@ namespace Wiios
         void StartBounce(string launch)
         {
             if (launch == null) return;
+            if (Quiet.Active) return;   // mode senyap: ikon tidak memantul
             bounces[launch] = bounceClock.ElapsedMilliseconds;
             WindowFx.NoteLaunch(launch);   // jendela pertamanya nanti "muncul dari ikon" (bila WindowFx menyala)
             StartAnim();
@@ -901,7 +902,7 @@ namespace Wiios
             if (hideTarget != 0f) hideTarget = 0f;   // kursor menyentuh garis bawah: dock naik
             mouseX = e.X;
             if (hover < 0.01f) { mouseS.Snap(mouseX); mx = mouseX; }   // zoom baru mulai: langsung di bawah kursor
-            hoverTarget = hideT < 0.3f && e.Y >= IconTop() - 8 * S ? 1f : 0f;
+            hoverTarget = hideT < 0.3f && e.Y >= IconTop() - 8 * S && !Quiet.Lite ? 1f : 0f;   // Penghemat baterai: tanpa zoom
             needsRender = true;
             StartAnim();
             DockPreview.Track(this);

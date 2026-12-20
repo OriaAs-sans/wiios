@@ -72,6 +72,9 @@ namespace Wiios
                 ThreadPool.QueueUserWorkItem(delegate { Autostart.EnsureAtStart(); });   // pastikan tugas 'saat login' ada dan menunjuk ke exe ini
                 SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
                 SystemEvents.UserPreferenceChanged += OnPrefChanged;
+                Quiet.Changed += OnQuietChanged;                            // mode senyap / Penghemat baterai
+                SystemEvents.PowerModeChanged += OnPowerChanged;
+                ClipHistory.Apply();                                        // pemantau clipboard dan pembersihan otomatis
                 // Logoff/shutdown tidak memicu ApplicationExit: kembalikan taskbar di sini juga.
                 SystemEvents.SessionEnded += OnSessionEnded;
                 Application.ApplicationExit += OnExit;
@@ -133,6 +136,7 @@ namespace Wiios
             if (evt == 0x0003)
             {
                 bar.OnForeground(hwnd); HookLocation(hwnd);
+                Quiet.Check();   // layar penuh / presentasi / jangan ganggu: Windows tidak mengirim kabar, jadi dicek saat jendela aktif berganti
                 TrayHost.EnsureFirst(false);   // ikon tray: jendela penerima tetap ditemukan lebih dulu dari taskbar Explorer
                 WindowFx.OnForeground(hwnd);   // jendela pertama app yang baru diluncurkan dari Dock
                 Media.Recheck();   // data lagu browser yang dijeda bisa basi bila tab aktif berganti
@@ -213,6 +217,9 @@ namespace Wiios
                         if (dockChg) { dock.Relayout(); Monitors.Apply(bar, dock); }
                     }
                     ApplyNotch();
+                    Quiet.Check();                  // pengaturan mode senyap berubah
+                    ClipHistory.Apply();            // riwayat clipboard nyala/mati, batas waktu
+                    bar.ApplyMission();             // hotkey Mission Control nyala/mati
                     if (notch != null && !notch.IsDisposed) notch.ApplySettings();   // OSD & ikuti monitor tanpa restart
                     if (full || oldFx != Settings.WindowFx) WindowFx.ApplySetting(dock);   // animasi jendela nyala/mati tanpa restart
                     if (!Settings.DockPreview) DockPreview.Close();   // pratinjau jendela dimatikan: tutup yang sedang tampil
@@ -230,6 +237,7 @@ namespace Wiios
                 case 6: RestoreFolderPins(true); break;
                 case 7: dock.ReloadPins(); break;   // daftar Dock diubah dari Pengaturan
                 case 8: Welcome.ShowGuide(); break; // "Tampilkan panduan lagi" dari Pengaturan > Tentang
+                case 9: ClipHistory.ClearAll(); break;   // "Hapus semua riwayat clipboard" dari Pengaturan
             }
         }
 
@@ -545,6 +553,25 @@ namespace Wiios
             }));
         }
 
+        public static void SetClipboardWatch(bool on) { if (receiver != null) receiver.SetClip(on); }
+
+        static void OnQuietChanged()
+        {
+            try { bar.BeginInvoke(new MethodInvoker(QuietApply)); } catch { }   // jangan bekerja di dalam getter yang sedang dipakai menggambar
+        }
+
+        static void QuietApply()
+        {
+            if (Quiet.Active) OutsideClick.DropHook();
+            if (notch != null && !notch.IsDisposed) notch.ApplyQuiet();
+            MissionControl.CloseIfQuiet();
+        }
+
+        static void OnPowerChanged(object s, PowerModeChangedEventArgs e)
+        {
+            try { bar.BeginInvoke(new MethodInvoker(Quiet.Check)); } catch { }
+        }
+
         static void OnSessionEnded(object s, SessionEndedEventArgs e) { TaskbarHider.Restore(); WindowFx.Shutdown(); }
 
         static void OnExit(object s, EventArgs e)
@@ -556,6 +583,8 @@ namespace Wiios
             if (locationHook != IntPtr.Zero) Native.UnhookWinEvent(locationHook);
             SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
             SystemEvents.UserPreferenceChanged -= OnPrefChanged;
+            SystemEvents.PowerModeChanged -= OnPowerChanged;
+            Quiet.Changed -= OnQuietChanged;
             WindowFx.Shutdown();
             TaskbarHider.Restore();
         }

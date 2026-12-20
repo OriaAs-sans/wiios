@@ -87,6 +87,8 @@ namespace Wiios
             Native.RegisterHotKey(Handle, 11, 0x2 | 0x1 | 0x4000, 0x27);
             Native.RegisterHotKey(Handle, 12, 0x2 | 0x1 | 0x4000, 0x26);
             Native.RegisterHotKey(Handle, 13, 0x2 | 0x1 | 0x4000, 0x0D);
+            ApplyMission();
+            try { wtsOn = WTSRegisterSessionNotification(Handle, 0); } catch { wtsOn = false; }   // kunci sesi: riwayat clipboard dibersihkan (jendela biasa, bukan message-only)
             }
             Theme.EnableBlur(Handle);
             if (isPrimary) Native.RegisterShellHookWindow(Handle); // kabar jendela dibuat/ditutup, tanpa hook global
@@ -391,6 +393,23 @@ namespace Wiios
             if (!topDwell.Enabled) topDwell.Start();
         }
 
+        // Mission Control: Ctrl+Alt+Bawah (semua jendela), Ctrl+Alt+Shift+Bawah (app aktif). Gagal daftar = diam-diam.
+        [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
+        bool wtsOn, missionKeys;
+        public void ApplyMission()
+        {
+            if (!isPrimary || !IsHandleCreated) return;
+            bool want = Settings.MissionOn && Settings.MissionKeys;
+            if (want == missionKeys) return;
+            missionKeys = want;
+            if (want)
+            {
+                Native.RegisterHotKey(Handle, 14, 0x2 | 0x1 | 0x4000, 0x28);
+                Native.RegisterHotKey(Handle, 15, 0x2 | 0x1 | 0x4 | 0x4000, 0x28);
+            }
+            else { Native.UnregisterHotKey(Handle, 14); Native.UnregisterHotKey(Handle, 15); }
+        }
+
         void HotCorner(Point p)
         {
             TopCenter(p);
@@ -414,6 +433,8 @@ namespace Wiios
                 case "desktop": KeyInput.Win(0x44); break;    // Win+D
                 case "search": Program.ShowLauncher(); break;
                 case "notif": KeyInput.Win(0x4E); break;      // Win+N
+                case "mission": MissionControl.Toggle(false); break;
+                case "appexpose": MissionControl.Toggle(true); break;
             }
         }
 
@@ -623,10 +644,12 @@ namespace Wiios
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0x02B1 && isPrimary && m.WParam.ToInt32() == 7) ClipHistory.OnLock();   // WTS_SESSION_LOCK
             if (m.Msg == 0x0312) // WM_HOTKEY
             {
                 int id = m.WParam.ToInt32();
                 if (id == 1) Program.ShowLauncher();
+                else if (id == 14 || id == 15) MissionControl.Toggle(id == 15);
                 else if (id >= 10 && id <= 13)
                 {
                     IntPtr fg = Native.GetForegroundWindow();
