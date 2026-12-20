@@ -3,8 +3,8 @@
 **Keputusan: DISETUJUI DENGAN SYARAT**
 
 ## Pemilih warna
-- **API:** `Graphics.CopyFromScreen` SEKALI saat pemilih dibuka (foto layar di memori, supaya warna akurat), lalu satu jendela milik wiios menampilkan foto itu dengan kaca pembesar. Dibuat saat dipanggil dan dibuang (foto layar ikut dibuang) setelah ditutup.
-- **Data:** membaca piksel layar adalah perilaku yang ditandai antivirus pada pencuri data. Syarat: hanya dipanggil pengguna (perintah pencarian), foto hanya di memori selama jendela terbuka, tidak pernah ditulis ke disk, hasil hanya kode warna teks yang disalin ke clipboard, jendela pemilih dikecualikan dari tangkap layar, tidak aktif saat `Quiet.FullScreen`.
+- **API:** `Graphics.CopyFromScreen` untuk blok 11 x 11 piksel di bawah kursor tiap kali kursor bergerak, hanya selama pemilih terbuka. Dua jendela milik wiios (penangkap klik hampir transparan dan kaca pembesar), keduanya dikecualikan dari tangkap layar sehingga tidak mengubah piksel yang terbaca. Dibuat saat dipanggil, dibuang setelah ditutup. (Versi awal memotret seluruh layar sekali, tetapi memakai sekitar 45 MB RAM dan sebagian tidak kembali, jadi diganti.)
+- **Data:** membaca piksel layar adalah perilaku yang ditandai antivirus pada pencuri data. Syarat: hanya dipanggil pengguna (perintah pencarian), hanya blok 11 x 11 piksel yang dibaca dan tidak pernah disimpan atau ditulis ke disk, hasil hanya kode warna teks yang disalin ke clipboard, tidak aktif saat `Quiet.FullScreen`.
 
 ## File baru dari templat
 - **API:** `IShellWindows` lewat COM late-binding (resmi) untuk folder jendela Explorer yang aktif; cadangan folder Desktop. Templat: tiga bawaan (teks, markdown, html) dan berkas di `%APPDATA%\wiios\Templates` yang diisi pengguna. Tanpa shell extension, tanpa registry ShellNew.

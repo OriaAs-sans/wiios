@@ -5,21 +5,21 @@ using System.Windows.Forms;
 
 namespace Wiios
 {
-    // Pemilih warna (docs\keamanan\alat-bantu.md). Dipanggil pengguna: layar difoto SEKALI ke memori (hanya selama jendela ini
-    // terbuka), kaca pembesar menampilkan piksel di bawah kursor, klik menyalin kode warna, Esc/klik kanan membatalkan.
-    // Foto layar tidak pernah ditulis ke disk dan dibuang begitu jendela ditutup.
+    // Pemilih warna (docs\keamanan\alat-bantu.md). Dipanggil pengguna. Tanpa foto layar penuh: tiap gerakan kursor hanya membaca blok
+    // 11 x 11 piksel di bawah kursor (CopyFromScreen) dan menampilkannya di kaca pembesar. Jendela penangkap klik hampir transparan
+    // dan kaca pembesar dikecualikan dari tangkap layar, jadi tidak mengubah warna yang terbaca. Klik menyalin kode warna,
+    // Esc / klik kanan membatalkan. Tidak ada gambar yang disimpan atau ditulis ke disk.
     internal sealed class ColorPicker : Form
     {
+        const int N = 11, Z = 12;   // blok 11 x 11 piksel diperbesar 12x
+
         static ColorPicker current;
 
-        Bitmap shot;
-        Rectangle vs;
-        Point mouse;
-        bool done;
+        readonly Bitmap block = new Bitmap(N, N, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        Loupe loupe;
         Color picked;
-        string note;
+        bool done;
         readonly Timer closeTimer = new Timer();
-        Font font;
 
         public static void Open()
         {
@@ -35,72 +35,43 @@ namespace Wiios
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
             TopMost = true;
-            DoubleBuffered = true;
             KeyPreview = true;
             Cursor = Cursors.Cross;
-            vs = SystemInformation.VirtualScreen;
-            shot = new Bitmap(vs.Width, vs.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using (Graphics g = Graphics.FromImage(shot)) g.CopyFromScreen(vs.Location, Point.Empty, vs.Size);   // satu kali, di memori
+            BackColor = Color.Black;
+            Opacity = 0.004;   // alfa 1 dari 255: tetap menangkap klik, hampir tidak mengubah piksel (dan dikecualikan dari tangkap layar)
+            Rectangle vs = SystemInformation.VirtualScreen;
             Bounds = new Rectangle(vs.X, vs.Y, vs.Width, vs.Height - 1);   // 1 px kurang dari layar penuh: Windows tidak menyembunyikan bar dan Dock
-            font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
             closeTimer.Interval = 700;
             closeTimer.Tick += delegate { closeTimer.Stop(); Close(); };
         }
 
+        bool opening;
+        int openedAt;
+
         void ShowIt()
         {
-            mouse = PointToClient(Cursor.Position);
+            // Kaca pembesar dibuat dulu dan Deactivate diabaikan selama pembukaan: aktivasi jendela ini tidak boleh menutup dan
+            // membuang kaca pembesar di tengah jalan.
+            opening = true;
+            openedAt = Environment.TickCount;
+            loupe = new Loupe(block);
             Show();
-            CaptureGuard.Set(Handle, Settings.HideFromCapture);
+            CaptureGuard.Set(Handle, true);   // selalu: supaya jendela ini tidak ikut terbaca
+            Sample(Cursor.Position);
+            loupe.Show();
+            CaptureGuard.Set(loupe.Handle, true);
             WindowTracker.Activate(Handle);
+            opening = false;
         }
 
-        Color PixelAt(Point client)
+        // Baca blok di sekitar titik layar p; piksel tengah = warna terpilih.
+        void Sample(Point p)
         {
-            int x = Math.Max(0, Math.Min(shot.Width - 1, client.X)), y = Math.Max(0, Math.Min(shot.Height - 1, client.Y));
-            Color c = shot.GetPixel(x, y);
-            return Color.FromArgb(255, c.R, c.G, c.B);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.DrawImageUnscaled(shot, 0, 0);
-            if (done) { DrawLabel(g, picked, note); return; }
-            // kaca pembesar 11 x 11 piksel diperbesar 12x
-            const int n = 11, z = 12;
-            int size = n * z;
-            int lx = mouse.X + 24, ly = mouse.Y + 24;
-            if (lx + size + 8 > ClientSize.Width) lx = mouse.X - 24 - size;
-            if (ly + size + 56 > ClientSize.Height) ly = mouse.Y - 24 - size - 40;
-            Rectangle lr = new Rectangle(lx, ly, size, size);
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(shot, lr, new Rectangle(mouse.X - n / 2, mouse.Y - n / 2, n, n), GraphicsUnit.Pixel);
-            using (Pen p = new Pen(Color.White, 2)) g.DrawRectangle(p, lr);
-            using (Pen p = new Pen(Color.Black, 1)) g.DrawRectangle(p, lr.X - 1, lr.Y - 1, lr.Width + 2, lr.Height + 2);
-            using (Pen c = new Pen(Color.FromArgb(220, 255, 255, 255), 2)) g.DrawRectangle(c, lr.X + (n / 2) * z, lr.Y + (n / 2) * z, z, z);
-            DrawLabel2(g, PixelAt(mouse), lr.X, lr.Bottom + 6, "Klik = salin hex · Shift+klik = rgb · Esc = batal");
-        }
-
-        void DrawLabel2(Graphics g, Color c, int x, int y, string hint)
-        {
-            string main = Hex(c) + "   " + Rgb(c);
-            SizeF a = g.MeasureString(main, font), b = g.MeasureString(hint, font);
-            int w = (int)Math.Max(a.Width, b.Width) + 16;
-            Rectangle r = new Rectangle(x, y, w, 40);
-            using (SolidBrush bg = new SolidBrush(Color.FromArgb(235, 30, 30, 34))) g.FillRectangle(bg, r);
-            using (SolidBrush sw = new SolidBrush(c)) g.FillRectangle(sw, r.X + 6, r.Y + 6, 14, 14);
-            g.DrawString(main, font, Brushes.White, r.X + 26, r.Y + 5);
-            using (SolidBrush dim = new SolidBrush(Color.FromArgb(170, 255, 255, 255))) g.DrawString(hint, font, dim, r.X + 8, r.Y + 22);
-        }
-
-        void DrawLabel(Graphics g, Color c, string text)
-        {
-            int x = mouse.X + 24, y = mouse.Y + 24;
-            using (SolidBrush bg = new SolidBrush(Color.FromArgb(235, 30, 30, 34))) g.FillRectangle(bg, x, y, 190, 28);
-            using (SolidBrush sw = new SolidBrush(c)) g.FillRectangle(sw, x + 6, y + 7, 14, 14);
-            g.DrawString(text, font, Brushes.White, x + 26, y + 6);
+            using (Graphics g = Graphics.FromImage(block))
+                g.CopyFromScreen(p.X - N / 2, p.Y - N / 2, 0, 0, new Size(N, N));
+            Color c = block.GetPixel(N / 2, N / 2);
+            picked = Color.FromArgb(255, c.R, c.G, c.B);
+            if (loupe != null && !loupe.IsDisposed) loupe.Update(p, picked);
         }
 
         static string Hex(Color c) { return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
@@ -109,9 +80,7 @@ namespace Wiios
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (done) return;
-            mouse = e.Location;
-            Invalidate();
+            if (!done) Sample(Cursor.Position);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -119,13 +88,14 @@ namespace Wiios
             base.OnMouseDown(e);
             if (done) return;
             if (e.Button != MouseButtons.Left) { Close(); return; }
-            picked = PixelAt(e.Location);
+            Sample(Cursor.Position);
             bool rgb = (ModifierKeys & Keys.Shift) != 0;
             string text = rgb ? Rgb(picked) : Hex(picked);
+            string note;
             try { Clipboard.SetText(text); note = "Disalin " + text; }
             catch { note = "Gagal menyalin"; }
             done = true;
-            Invalidate();
+            if (loupe != null && !loupe.IsDisposed) { loupe.Note = note; loupe.Invalidate(); }
             closeTimer.Start();
         }
 
@@ -138,7 +108,8 @@ namespace Wiios
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
-            if (!done && Visible) Close();
+            if (opening || done || !Visible || IsDisposed || unchecked(Environment.TickCount - openedAt) < 500) return;
+            Close();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -152,10 +123,75 @@ namespace Wiios
             if (disposing)
             {
                 closeTimer.Dispose();
-                if (font != null) font.Dispose();
-                if (shot != null) { shot.Dispose(); shot = null; GC.Collect(); }   // foto layar langsung dibuang
+                if (loupe != null) { loupe.Dispose(); loupe = null; }
+                block.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        // Kaca pembesar: jendela kecil, tembus klik, tidak merebut fokus.
+        sealed class Loupe : Form
+        {
+            readonly Bitmap block;
+            readonly Font font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Color color;
+            public string Note;
+
+            public Loupe(Bitmap block)
+            {
+                this.block = block;
+                FormBorderStyle = FormBorderStyle.None;
+                ShowInTaskbar = false;
+                StartPosition = FormStartPosition.Manual;
+                TopMost = true;
+                DoubleBuffered = true;
+                BackColor = Color.FromArgb(30, 30, 34);
+                ClientSize = new Size(N * Z + 12, N * Z + 12 + 44);
+            }
+
+            protected override bool ShowWithoutActivation { get { return true; } }
+
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    CreateParams cp = base.CreateParams;
+                    cp.ExStyle |= 0x20 | 0x08000000 | 0x80 | 0x8;   // TRANSPARENT | NOACTIVATE | TOOLWINDOW | TOPMOST
+                    return cp;
+                }
+            }
+
+            public void Update(Point cursor, Color c)
+            {
+                color = c;
+                Rectangle wa = Screen.FromPoint(cursor).Bounds;
+                int x = cursor.X + 24, y = cursor.Y + 24;
+                if (x + Width > wa.Right) x = cursor.X - 24 - Width;
+                if (y + Height > wa.Bottom) y = cursor.Y - 24 - Height;
+                Location = new Point(x, y);
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Graphics g = e.Graphics;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                Rectangle lr = new Rectangle(6, 6, N * Z, N * Z);
+                g.DrawImage(block, lr, 0, 0, N, N, GraphicsUnit.Pixel);
+                using (Pen p = new Pen(Color.FromArgb(220, 255, 255, 255), 2)) g.DrawRectangle(p, lr.X + (N / 2) * Z, lr.Y + (N / 2) * Z, Z, Z);
+                string main = Note ?? (Hex(color) + "   " + Rgb(color));
+                using (SolidBrush sw = new SolidBrush(color)) g.FillRectangle(sw, 6, lr.Bottom + 8, 14, 14);
+                g.DrawString(main, font, Brushes.White, 26, lr.Bottom + 6);
+                using (SolidBrush dim = new SolidBrush(Color.FromArgb(170, 255, 255, 255)))
+                    g.DrawString("Klik = hex, Shift+klik = rgb, Esc = batal", font, dim, 6, lr.Bottom + 25);
+            }
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing) font.Dispose();
+                base.Dispose(disposing);
+            }
         }
     }
 }
