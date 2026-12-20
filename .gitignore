@@ -1,0 +1,38 @@
+# Hasil build dan paket rilis
+bin/
+obj/
+dist/
+*.exe
+*.zip
+*.zip.sha256
+*.pdb
+.vs/
+
+# Log dan cadangan
+*.log
+*.log.old
+*.bak
+*.before-import
+
+# Kredensial dan kunci (jangan pernah di-commit)
+*.pfx
+*.p12
+*.snk
+*.pem
+*.key
+.env
+.env.*
+secrets*
+
+# Data pengguna wiios (aslinya di %APPDATA%\wiios; jaga-jaga bila tersalin ke folder proyek)
+settings.ini
+pins.txt
+note.txt
+note.recovered.txt
+shelf.txt
+usage.txt
+tidy.log
+error.log
+trace.log
+autostart.xml
+*.wiios

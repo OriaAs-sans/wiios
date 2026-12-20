@@ -1,0 +1,102 @@
+# Membangun wiios dari sumber dan melampirkan zip + .sha256 ke GitHub Release.
+#
+# - Dipicu HANYA oleh push tag v* (mis. v1.1.0). Tidak ada pemicu pull_request, jadi kode dari fork tidak pernah
+#   berjalan dengan token yang bisa menulis.
+# - Izin minimal: contents: write (untuk membuat Release). Tanpa secret apa pun selain GITHUB_TOKEN bawaan.
+# - Tidak ada langkah yang mengirim data ke layanan pihak ketiga: build memakai csc bawaan Windows di runner,
+#   unggahan memakai gh CLI bawaan runner ke GitHub sendiri.
+# - Release dibuat sebagai DRAFT: periksa isinya di GitHub, lalu klik "Publish release" sendiri.
+# - Action di-pin ke commit SHA (bukan tag yang bisa digeser).
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # actions/checkout v4.2.2. persist-credentials: false = token tidak ditinggal di .git/config.
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      # Nama tag lewat variabel lingkungan, bukan disisipkan ke skrip (mencegah injeksi lewat nama tag).
+      - name: Cocokkan tag dengan src\Version.cs
+        shell: powershell
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $m = [regex]::Match((Get-Content -Raw -Encoding UTF8 'src\Version.cs'), 'Text\s*=\s*"(\d+\.\d+\.\d+)"')
+          if (-not $m.Success) { throw 'Nomor versi tidak ditemukan di src\Version.cs' }
+          $tag = $env:TAG
+          if ($tag -ne ('v' + $m.Groups[1].Value)) { throw "Tag $tag tidak sama dengan versi v$($m.Groups[1].Value) di src\Version.cs" }
+          # PS 5.1: Out-File -Encoding utf8 menambah BOM yang merusak GITHUB_ENV; tulis ASCII.
+          Add-Content -Encoding ascii -Path $env:GITHUB_ENV -Value "VERSION=$($m.Groups[1].Value)"
+
+      # release.ps1 memanggil build.ps1 dan GAGAL bila build jatuh ke mode cadangan (tanpa deteksi lagu).
+      # Pemeriksaan kedua di bawah memastikan baris "deteksi lagu: kontrol media Windows" benar-benar muncul.
+      - name: Build dan paket (release.ps1)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = @(& .\release.ps1 6>&1 | ForEach-Object { "$_" })
+          $out | ForEach-Object { Write-Host $_ }
+          if (-not ($out -match 'deteksi lagu: kontrol media Windows')) {
+            Write-Host '::error::Build tidak memakai kontrol media Windows (mode cadangan). Rilis dibatalkan.'
+            exit 1
+          }
+          if (-not (Test-Path 'LICENSE') -and -not (Test-Path 'LICENSE.txt') -and -not (Test-Path 'LICENSE.md')) {
+            Write-Host '::warning::Belum ada file LICENSE: zip diterbitkan tanpa lisensi .'
+          }
+
+      - name: Periksa SHA256
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "dist\wiios-$env:VERSION-x64.zip"
+          $want = ((Get-Content -Raw "$zip.sha256") -split '\s+')[0]
+          $got = (Get-FileHash -Algorithm SHA256 $zip).Hash
+          if ($want -ne $got) { throw "SHA256 tidak cocok: $want vs $got" }
+          Write-Host "SHA256 $got"
+
+      # Opsional, MATI secara bawaan: attestation provenance (actions/attest-build-provenance).
+      # Untuk repo PUBLIK, attestation ditandatangani lewat Sigstore publik (Fulcio/Rekor, di luar GitHub) dan nama
+      # repo/workflow tercatat permanen di log transparansi publik. Itu termasuk "mengirim data ke pihak ketiga",
+      # jadi CEO yang memutuskan. Bila disetujui: tambahkan izin `id-token: write` dan `attestations: write`,
+      # pin action ke commit SHA rilis yang sudah diperiksa, lalu hapus tanda komentar di bawah.
+      # - name: Attestation provenance
+      #   uses: actions/attest-build-provenance@<SHA-COMMIT>  # v2.x
+      #   with:
+      #     subject-path: dist/wiios-*-x64.zip
+
+      - name: Unggah ke Release (draft)
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # Continue: PS 5.1 menganggap keluaran stderr gh sebagai error; kode keluar diperiksa sendiri.
+          $ErrorActionPreference = 'Continue'
+          $tag = $env:TAG
+          $zip = "dist\wiios-$env:VERSION-x64.zip"
+          $notes = "wiios $env:VERSION. Unduh zip dan .sha256, cocokkan SHA256 (lihat INSTALL.md), lalu jalankan wiios.exe."
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip "$zip.sha256" --clobber
+          } else {
+            gh release create $tag $zip "$zip.sha256" --draft --title "wiios $env:VERSION" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Unggah ke Release gagal' }

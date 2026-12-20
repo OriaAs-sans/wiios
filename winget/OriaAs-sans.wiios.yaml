@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+# HARUS DIPUTUSKAN CEO: identifier "OriaAs-sans.wiios" hanya usulan (format Penerbit.Nama, tampil publik).
+# Bila diganti, ubah di ketiga file dan nama file-nya. PackageVersion diisi otomatis oleh release.ps1.
+
+PackageIdentifier: OriaAs-sans.wiios
+PackageVersion: 1.1.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
