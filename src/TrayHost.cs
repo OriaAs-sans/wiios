@@ -23,7 +23,7 @@ namespace Wiios
     // wiios (yang juga memasang hook mouse saat panel terbuka). Daftar ikon dijaga `gate`; Changed dinaikkan di
     // thread UI.
     //
-    // Yang tidak diubah: proses lain, registry, file. Dimatikan = jendela dihapus; Explorer sudah punya semua ikon.
+    // Yang tidak diubahh: proses lain, registry, file. Dimatikan = jendela dihapus; Explorer sudah punya semua ikon.
     internal static class TrayHost
     {
         sealed class TrayIcon
