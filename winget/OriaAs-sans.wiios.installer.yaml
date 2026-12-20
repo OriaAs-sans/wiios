@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
-# HARUS DIISI CEO: OriaAs-sans di InstallerUrl (akun/organisasi GitHub).
-# Diisi otomatis oleh release.ps1: PackageVersion, versi di InstallerUrl, InstallerSha256.
-# Catatan: SHA256 harus dari zip yang benar-benar diunggah. Bila zip diunggah oleh workflow GitHub,
-# ambil nilainya dari file .sha256 di Release itu (build lokal menghasilkan SHA256 berbeda).
+# InstallerSha256 harus dari zip yang benar-benar diunggah ke Release (zip dari workflow GitHub berbeda dari build lokal):
+# ambil dari berkas .sha256 di Release itu. Nilai di bawah = zip v1.1.0 yang terbit di GitHub.
+# release.ps1 menimpa PackageVersion, versi di InstallerUrl, dan hash ini dengan hasil build LOKAL; setelah menjalankannya
+# untuk rilis yang diunggah workflow, kembalikan hash dari berkas .sha256 di Release.
 
 PackageIdentifier: OriaAs-sans.wiios
 PackageVersion: 1.1.0
@@ -15,6 +15,6 @@ MinimumOSVersion: 10.0.22000.0
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/OriaAs-sans/wiios/releases/download/v1.1.0/wiios-1.1.0-x64.zip
-  InstallerSha256: 949ECCEFB1A7669ED0F7EED1F7D8EBEC1C8C9D7E9FD19DD065F57176865A6A0A
+  InstallerSha256: 0B717C54A000B468986DF3A1139D4390A6042229F77EF3CE93954B35C959A242
 ManifestType: installer
 ManifestVersion: 1.6.0

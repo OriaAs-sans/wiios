@@ -1,10 +1,5 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
-# HARUS DIISI CEO (tidak diisi otomatis):
-#   OriaAs-sans   : akun/organisasi GitHub tempat repo wiios (PublisherUrl, PackageUrl).
-#   License  : lisensi yang dipilih MIT (sudah dipilih, lihat LICENSE); tambahkan juga
-#              LicenseUrl: https://github.com/OriaAs-sans/wiios/blob/main/LICENSE
-#   Publisher: nama penerbit yang tampil publik di winget (ubah bila tidak ingin memakai nama ini).
-# PackageVersion diisi otomatis oleh release.ps1.
+# PackageVersion diisi otomatis oleh release.ps1. Publisher tampil publik di winget (ubah bila perlu).
 
 PackageIdentifier: OriaAs-sans.wiios
 PackageVersion: 1.1.0
@@ -14,6 +9,7 @@ PublisherUrl: https://github.com/OriaAs-sans
 PackageName: wiios
 PackageUrl: https://github.com/OriaAs-sans/wiios
 License: MIT
+LicenseUrl: https://github.com/OriaAs-sans/wiios/blob/main/LICENSE
 ShortDescription: macOS-style menu bar, Dock and notch for Windows 11. Portable, no admin rights, no code injection.
 Description: |-
   wiios adds a macOS-style menu bar, Dock, notch, Control Center, launcher and settings app to Windows 11.
