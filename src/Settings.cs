@@ -83,8 +83,15 @@ namespace Wiios
         public static bool WeekNumber;             // nomor minggu di menu jam
         public static bool SwitcherOn = true;      // pengalih jendela dengan pratinjau
         public static bool SwitcherKeys = true;    // hotkey Ctrl+Alt+W
+        public static bool StepKeys = true;        // pintasan Ctrl+Alt+Shift+Kanan/Kiri: pindah langsung ke app berikutnya/sebelumnya
         public static bool SnapOn = true;          // zona snap saat menyeret jendela sambil menahan Shift
         public static int SnapGap = 6;             // celah antar zona (px)
+        // ---- 1.4 ----
+        public static bool CropOn = true;          // Crop & Lock
+        public static string BarStyle = "glass";   // gaya menu bar: glass (bawaan), clear (transparan), float (mengambang)
+        public static bool NotchLocks;             // intip notch untuk Caps Lock / Num Lock (membaca status berkala, bawaan mati)
+        public static bool BtOn = true;            // Bluetooth di Pusat Kontrol
+        public static bool NotchBt;                // intip notch saat headset tersambung dan saat mode pesawat berubah (opt-in: pemantau Bluetooth menambah sekitar 5 MB RAM selama menyala)
         static string CornerValue(string v)
         {
             v = v.ToLowerInvariant();
@@ -111,7 +118,7 @@ namespace Wiios
 
         // Kunci yang boleh diubah aplikasi Pengaturan. Kunci lain (status taskbar asli, ikon desktop, impor)
         // dikelola proses wiios utama dan tidak pernah ditimpa dari Pengaturan.
-        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome", "quietauto", "quietpower", "missionon", "missionkeys", "clipon", "clipimages", "clipminutes", "clippinlock", "clipexclude", "ddcon", "ddcsync", "ddccontrast", "ddcoff", "appvolume", "hidefromcapture", "awakecharger", "awakeapps", "awakefrom", "awaketo", "arrangeon", "toteon", "pickeron", "newfileon", "worldzones", "weeknumber", "switcheron", "switcherkeys", "snapon", "snapgap" };
+        static readonly string[] uiKeys = { "hidetaskbar", "iconsize", "magnify", "dockautohide", "showbatterypercent", "showtray", "showdate", "hotcornerleft", "hotcornerright", "shownotch", "notchpause", "notchpeek", "notchbars", "notchosd", "notchfollow", "notchopen", "notchshelf", "notchprivacy", "notchcharge", "windowfx", "dockpreview", "trayicons", "allmonitors", "notchhome", "quietauto", "quietpower", "missionon", "missionkeys", "clipon", "clipimages", "clipminutes", "clippinlock", "clipexclude", "ddcon", "ddcsync", "ddccontrast", "ddcoff", "appvolume", "hidefromcapture", "awakecharger", "awakeapps", "awakefrom", "awaketo", "arrangeon", "toteon", "pickeron", "newfileon", "worldzones", "weeknumber", "switcheron", "switcherkeys", "stepkeys", "snapon", "snapgap", "cropon", "barstyle", "notchlocks", "bton", "notchbt" };
 
         static readonly HashSet<string> dirtyUi = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static void MarkUi(string key) { dirtyUi.Add(key); }
@@ -192,7 +199,13 @@ namespace Wiios
                         case "weeknumber": WeekNumber = v == "1"; break;
                         case "switcheron": SwitcherOn = v != "0"; break;
                         case "switcherkeys": SwitcherKeys = v != "0"; break;
+                        case "stepkeys": StepKeys = v != "0"; break;
                         case "snapon": SnapOn = v != "0"; break;
+                        case "cropon": CropOn = v != "0"; break;
+                        case "barstyle": { string bs = v.ToLowerInvariant(); BarStyle = bs == "clear" || bs == "float" ? bs : "glass"; break; }
+                        case "notchlocks": NotchLocks = v == "1"; break;
+                        case "bton": BtOn = v != "0"; break;
+                        case "notchbt": NotchBt = v == "1"; break;
                         case "snapgap":
                             int sg;
                             if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out sg)) SnapGap = Math.Max(0, Math.Min(16, sg));
@@ -289,7 +302,13 @@ namespace Wiios
                 "weekNumber=" + (WeekNumber ? "1" : "0"),
                 "switcherOn=" + (SwitcherOn ? "1" : "0"),
                 "switcherKeys=" + (SwitcherKeys ? "1" : "0"),
+                "stepKeys=" + (StepKeys ? "1" : "0"),
                 "snapOn=" + (SnapOn ? "1" : "0"),
+                "cropOn=" + (CropOn ? "1" : "0"),
+                "barStyle=" + (BarStyle == "clear" || BarStyle == "float" ? BarStyle : "glass"),
+                "notchLocks=" + (NotchLocks ? "1" : "0"),
+                "btOn=" + (BtOn ? "1" : "0"),
+                "notchBt=" + (NotchBt ? "1" : "0"),
                 "snapGap=" + SnapGap.ToString(CultureInfo.InvariantCulture),
                 "origMinAnimate=" + OrigMinAnimate.ToString(CultureInfo.InvariantCulture)
             };

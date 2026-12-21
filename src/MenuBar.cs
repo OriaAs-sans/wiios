@@ -90,7 +90,7 @@ namespace Wiios
             ApplyMission();
             try { wtsOn = WTSRegisterSessionNotification(Handle, 0); } catch { wtsOn = false; }   // kunci sesi: riwayat clipboard dibersihkan (jendela biasa, bukan message-only)
             }
-            Theme.EnableBlur(Handle);
+            Theme.EnableBlur(Handle, Settings.BarStyle == "glass");
             if (isPrimary) Native.RegisterShellHookWindow(Handle); // kabar jendela dibuat/ditutup, tanpa hook global
             if (isPrimary && trayChanged == null) { trayChanged = OnTrayChanged; TrayHost.Changed += trayChanged; }   // ikon tray hanya di bar utama
             Relayout();
@@ -127,8 +127,9 @@ namespace Wiios
             {
                 Rectangle screen = MonBounds();
                 int h = (int)Math.Round(26 * S);
-                Rectangle bar = appBar.SetPos(screen, h);
-                WinRect = new Rectangle(screen.Left, bar.Top, screen.Width, h);
+                int m = Settings.BarStyle == "float" ? (int)Math.Round(4 * S) : 0;   // gaya mengambang: celah di atas bar
+                Rectangle bar = appBar.SetPos(screen, h + m);
+                WinRect = new Rectangle(screen.Left, bar.Top, screen.Width, h + m);
                 MakeFonts();
                 Redraw();
             }
@@ -187,8 +188,27 @@ namespace Wiios
         protected override void Render(Graphics g)
         {
             hots.Clear();
-            float h = WinRect.Height;
-            using (SolidBrush bg = new SolidBrush(Lerp(Theme.Bar, Theme.BarSolid, solidT))) g.FillRectangle(bg, 0, 0, WinRect.Width, h);
+            string style = Settings.BarStyle;
+            bool fl = style == "float", cl = style == "clear";
+            curX = fl ? 8 * S : 0; curY = fl ? 4 * S : 0;
+            float h = WinRect.Height - curY;
+            float W = WinRect.Width - curX * 2;
+            Color tint = Theme.Bar;
+            Color baseC = fl ? Lerp(Color.FromArgb(215, tint.R, tint.G, tint.B), Theme.BarSolid, solidT)
+                        : cl ? Lerp(Color.FromArgb(28, tint.R, tint.G, tint.B), Theme.BarSolid, solidT)
+                        : Lerp(Theme.Bar, Theme.BarSolid, solidT);
+            if (fl)
+            {   // kapsul mengambang. Margin hampir transparan (alfa 1) supaya sudut layar dan tepi atas tetap menangkap mouse.
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (SolidBrush edge = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillRectangle(edge, 0, 0, WinRect.Width, WinRect.Height);
+                using (GraphicsPath pill = RoundRect(new RectangleF(curX, curY, W, h), 9 * S))
+                {
+                    using (SolidBrush bg = new SolidBrush(baseC)) g.FillPath(bg, pill);
+                    using (Pen bp = new Pen(Theme.DockBorder, Math.Max(1f, S))) g.DrawPath(bp, pill);
+                }
+                g.TranslateTransform(curX, curY);
+            }
+            else using (SolidBrush bg = new SolidBrush(baseC)) g.FillRectangle(bg, 0, 0, WinRect.Width, h);
 
             StringFormat center = CenterFormat;
             float pad = 9 * S;
@@ -209,7 +229,7 @@ namespace Wiios
                 g.DrawString(appName, bold, tb, rApp, center);
 
                 // Kanan (dari kanan ke kiri): jam, baterai, kontrol cepat, cari
-                float rx = WinRect.Width - 6 * S;
+                float rx = W - 6 * S;
                 string clockText = ClockText();
                 float cwid = Measure(g, clockText, font);
                 RectangleF rClock = new RectangleF(rx - cwid - pad * 2, 0, cwid + pad * 2, h);
@@ -244,7 +264,7 @@ namespace Wiios
                     g.DrawString(it[1], glyph, tb, new RectangleF(r.X, 1 * S, r.Width, h), center);
                     rx = r.Left;
                 }
-                if (TrayHost.Active) rx = TrayHost.Paint(g, rx, h, S, WinRect.Location, AddHot);   // ikon tray langsung di bar
+                if (TrayHost.Active) rx = TrayHost.Paint(g, rx, h, S, new Point(WinRect.X + (int)curX, WinRect.Y + (int)curY), AddHot);   // ikon tray langsung di bar
             }
         }
 
@@ -266,9 +286,19 @@ namespace Wiios
             return n >= 10 ? "" : ((char)(0xE850 + n)).ToString();
         }
 
+        float curX, curY;   // geseran gambar saat gaya mengambang (0 pada gaya lain)
+
+        // Gaya menu bar berubah: blur nyala hanya pada gaya kaca; tata letak dan gambar ulang.
+        public void ApplyStyle()
+        {
+            if (!IsHandleCreated) return;
+            Theme.EnableBlur(Handle, Settings.BarStyle == "glass");
+            Relayout();
+        }
+
         void AddHot(Graphics g, string id, RectangleF r)
         {
-            Hot hot = new Hot(); hot.Id = id; hot.R = r; hots.Add(hot);
+            Hot hot = new Hot(); hot.Id = id; hot.R = new RectangleF(r.X + curX, r.Y + curY, r.Width, r.Height); hots.Add(hot);   // curX/curY: geseran gaya mengambang
             float amt;
             if (!hoverAmt.TryGetValue(id, out amt)) amt = id == hoverId && !hoverAnim.Enabled ? 1f : 0f;
             if (id != pressedId && amt <= 0.001f) return;
@@ -395,7 +425,7 @@ namespace Wiios
 
         // Mission Control: Ctrl+Alt+Bawah (semua jendela), Ctrl+Alt+Shift+Bawah (app aktif). Gagal daftar = diam-diam.
         [System.Runtime.InteropServices.DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr h, int flags);
-        bool wtsOn, missionKeys, switcherKeys;
+        bool wtsOn, missionKeys, switcherKeys, stepKeys;
         public void ApplyMission()
         {
             if (!isPrimary || !IsHandleCreated) return;
@@ -416,6 +446,16 @@ namespace Wiios
                 switcherKeys = sw;
                 if (sw) Native.RegisterHotKey(Handle, 16, 0x2 | 0x1 | 0x4000, 0x57);   // Ctrl+Alt+W
                 else Native.UnregisterHotKey(Handle, 16);
+            }
+            if (Settings.StepKeys != stepKeys)
+            {
+                stepKeys = Settings.StepKeys;
+                if (stepKeys)
+                {   // Ctrl+Alt+Shift+Kanan / Kiri: app berikutnya / sebelumnya (bisa dipasangkan ke geser tiga jari)
+                    Native.RegisterHotKey(Handle, 17, 0x2 | 0x1 | 0x4 | 0x4000, 0x27);
+                    Native.RegisterHotKey(Handle, 18, 0x2 | 0x1 | 0x4 | 0x4000, 0x25);
+                }
+                else { Native.UnregisterHotKey(Handle, 17); Native.UnregisterHotKey(Handle, 18); }
             }
         }
 
@@ -697,6 +737,7 @@ namespace Wiios
                 if (id == 1) Program.ShowLauncher();
                 else if (id == 14 || id == 15) MissionControl.Toggle(id == 15);
                 else if (id == 16) MissionControl.ToggleSwitcher();
+                else if (id == 17 || id == 18) AppStep.Step(id == 17 ? 1 : -1);
                 else if (id >= 10 && id <= 13)
                 {
                     IntPtr fg = Native.GetForegroundWindow();

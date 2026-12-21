@@ -33,12 +33,15 @@ namespace Wiios
         }
 
         // Blur di belakang jendela (API yang sama dipakai banyak aplikasi untuk efek kaca).
-        public static void EnableBlur(IntPtr h)
+        public static void EnableBlur(IntPtr h) { EnableBlur(h, true); }
+
+        // on = false: matikan blur (gaya menu bar transparan / mengambang).
+        public static void EnableBlur(IntPtr h, bool on)
         {
             try
             {
                 Native.ACCENT_POLICY ap = new Native.ACCENT_POLICY();
-                ap.AccentState = 3; // ACCENT_ENABLE_BLURBEHIND
+                ap.AccentState = on ? 3 : 0; // ACCENT_ENABLE_BLURBEHIND / ACCENT_DISABLED
                 int size = Marshal.SizeOf(typeof(Native.ACCENT_POLICY));
                 IntPtr p = Marshal.AllocHGlobal(size);
                 try

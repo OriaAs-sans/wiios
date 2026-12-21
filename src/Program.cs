@@ -77,6 +77,8 @@ namespace Wiios
                 ClipHistory.Apply();                                        // pemantau clipboard dan pembersihan otomatis
                 Awake.Apply();                                              // aturan jaga layar menyala (jam, app, charger)
                 Tote.Apply();
+                Bt.Init(bar); Bt.Apply();                                   // Bluetooth: radio, perangkat, intip notch
+                LockWatch.Apply();                                          // intip Caps/Num Lock (opt-in)
                 // Logoff/shutdown tidak memicu ApplicationExit: kembalikan taskbar di sini juga.
                 SystemEvents.SessionEnded += OnSessionEnded;
                 Application.ApplicationExit += OnExit;
@@ -202,7 +204,7 @@ namespace Wiios
                     bool full = forceFull; forceFull = false;
                     bool wasHidden = Settings.HideTaskbar, oldAll = Settings.AllMonitors, oldTray = Settings.TrayIcons, oldFx = Settings.WindowFx;
                     int oldSize = Settings.IconSize; float oldMag = Settings.Magnify; string oldAuto = Settings.DockAutohide;
-                    string oldNotch = NotchKey();
+                    string oldNotch = NotchKey(), oldBarStyle = Settings.BarStyle;
                     Settings.Load();
                     if (wasHidden != Settings.HideTaskbar) { if (Settings.HideTaskbar) TaskbarHider.Hide(); else TaskbarHider.Restore(); }
                     else if (full && Settings.HideTaskbar) TaskbarHider.Hide();
@@ -225,6 +227,8 @@ namespace Wiios
                     CaptureGuard.ApplyAll();        // sembunyi dari tangkap layar nyala/mati
                     Awake.Apply();                  // aturan jaga layar menyala
                     Tote.Apply();                   // unduhan dan screenshot terbaru masuk rak
+                    Bt.Apply(); LockWatch.Apply();  // Bluetooth dan intip Caps/Num Lock
+                    if (oldBarStyle != Settings.BarStyle) { bar.ApplyStyle(); Monitors.ApplyBarStyle(); RelayoutSoon(); }   // gaya menu bar
                     ClipHistory.Apply();            // riwayat clipboard nyala/mati, batas waktu
                     bar.ApplyMission();             // hotkey Mission Control nyala/mati
                     if (notch != null && !notch.IsDisposed) notch.ApplySettings();   // OSD & ikuti monitor tanpa restart
@@ -382,6 +386,8 @@ namespace Wiios
                 case "arrange-4": Later(delegate { WindowArrange.Run("4"); }); break;
                 case "arrange-undo": Later(delegate { WindowArrange.Run("undo"); }); break;
                 case "picker": Later(delegate { ColorPicker.Open(); }); break;
+                case "croplock": Later(delegate { CropLock.Begin(); }); break;
+                case "croplock-close": CropLock.CloseAll(); break;
                 case "newfile": Later(delegate { ShowNewFile(); }); break;
             }
         }
@@ -572,6 +578,9 @@ namespace Wiios
                 }
             }));
         }
+
+        // Intip teks di notch (Caps Lock, Bluetooth, mode pesawat).
+        public static void PeekNotch(string title, string sub) { if (notch != null && !notch.IsDisposed) notch.PeekNote(title, sub); }
 
         public static void SetClipboardWatch(bool on) { if (receiver != null) receiver.SetClip(on); }
 

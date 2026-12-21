@@ -11,14 +11,14 @@ Lima fitur prioritas (mode senyap, DDC, clipboard 2.0, volume per app, Mission C
 | 1 | Panel wiios disembunyikan dari tangkap layar | S | Selesai di 1.3.0 (perlu uji manual) |
 | 2 | Jaga layar menyala lebih pintar | M | Selesai di 1.3.0 (perlu uji manual) |
 | 3 | Pin jendela selalu di atas dengan bingkai | M | Siap dikerjakan (dengan syarat) |
-| 4 | Crop & Lock | M | Siap dikerjakan |
+| 4 | Crop & Lock | M | Selesai di 1.4.0 (perlu uji manual) |
 | 5 | Tata beberapa jendela sekaligus | M | Selesai di 1.3.0 (perlu uji manual) |
 | 6 | Perintah cepat di pencarian | M | Siap dikerjakan (dengan syarat) |
 | 7 | Snippet teks | M | Siap dikerjakan (dengan syarat) |
 | 8 | Terang/gelap sesuai matahari | M | Siap dikerjakan (opt-in) |
 | 9 | Rak notch jadi Tote | M | Selesai di 1.3.0 (perlu uji manual) |
-| 10 | Intip Caps/Num Lock dan mode pesawat | M | Perlu uji dulu |
-| 11 | Tampilan menu bar (transparan, mengambang, Mica) | M | Siap (transparan, mengambang) dan Perlu uji dulu (Mica) |
+| 10 | Intip Caps/Num Lock dan mode pesawat | M | Selesai di 1.4.0 (opt-in, perlu uji manual) |
+| 11 | Tampilan menu bar (transparan, mengambang, Mica) | M | Transparan dan mengambang selesai di 1.4.0; Mica tidak didukung |
 | 12 | Pemilih warna, file baru dari templat, jam dunia | M | Selesai di 1.3.0 (perlu uji manual) |
 | 13 | Pengalih jendela penuh dengan pratinjau | M | Selesai di 1.3.0 (perlu uji manual) |
 | 14 | Zona snap saat menyeret jendela | L | Selesai di 1.3.0 (perlu uji manual) |
@@ -27,7 +27,7 @@ Lima fitur prioritas (mode senyap, DDC, clipboard 2.0, volume per app, Mission C
 | 17 | Screenshot, anotasi, OCR | L | Siap dikerjakan (dengan syarat) |
 | 18 | Cari isi file lewat Windows Search | M | Siap dikerjakan (dengan syarat) |
 | 19 | Mode wiios (Kerja, Main, Tidur) | M | Siap dikerjakan |
-| 20 | Bluetooth dan baterai headset | L | Perlu uji dulu |
+| 20 | Bluetooth dan baterai headset | L | Selesai di 1.4.0 (baterai belum teruji dengan perangkat tersambung) |
 | 21 | Monitor sistem di menu bar | M | Siap dikerjakan (opt-in) |
 | 22 | Peredup jendela latar | M | Perlu uji dulu |
 | 23 | Lirik tersinkron (LRCLIB) | M | Perlu uji dulu (menyentuh prinsip "tanpa jaringan") |

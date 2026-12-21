@@ -56,10 +56,10 @@ namespace Wiios
             openedAt = Environment.TickCount;
             loupe = new Loupe(block);
             Show();
-            CaptureGuard.Set(Handle, true);   // selalu: supaya jendela ini tidak ikut terbaca
+            CaptureGuard.Set(Handle, true, false);   // selalu: supaya jendela ini tidak ikut terbaca
             Sample(Cursor.Position);
             loupe.Show();
-            CaptureGuard.Set(loupe.Handle, true);
+            CaptureGuard.Set(loupe.Handle, true, false);
             WindowTracker.Activate(Handle);
             opening = false;
         }

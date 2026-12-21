@@ -86,6 +86,8 @@ namespace Wiios
             new[] { "Tata jendela: tiga", "arrange-3", "tata jendela tiga satu besar snap" },
             new[] { "Tata jendela: empat", "arrange-4", "tata jendela empat kotak seperempat snap" },
             new[] { "Kembalikan ukuran jendela", "arrange-undo", "kembalikan ukuran jendela undo tata sebelumnya" },
+            new[] { "Crop & Lock: potong jendela", "croplock", "crop lock potong jendela mini potongan pantau" },
+            new[] { "Tutup semua Crop & Lock", "croplock-close", "tutup crop lock jendela mini" },
             new[] { "Pemilih warna", "picker", "pemilih warna color picker eyedropper hex" },
             new[] { "File baru dari templat", "newfile", "file baru dari templat berkas dokumen buat new file" }
         };
@@ -221,6 +223,7 @@ namespace Wiios
             {
                 if (!Settings.ArrangeOn && c[1].StartsWith("arrange-")) continue;
                 if (!Settings.PickerOn && c[1] == "picker") continue;
+                if (!Settings.CropOn && c[1].StartsWith("croplock")) continue;
                 if (!Settings.NewFileOn && c[1] == "newfile") continue;
                 int s = Score(c[0], c[2], q);
                 if (s <= 0) continue;

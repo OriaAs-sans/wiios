@@ -543,6 +543,7 @@ namespace Wiios
             mission.Ctls.Add(new Toggle { Label = "Pintasan keyboard", Help = "Ctrl + Alt + Bawah untuk semua jendela, Ctrl + Alt + Shift + Bawah untuk jendela app aktif. Matikan bila bentrok dengan app lain.", Get = () => Settings.MissionKeys, Set = v => { Settings.MissionKeys = v; Settings.MarkUi("missionKeys"); } });
             mission.Ctls.Add(new Toggle { Label = "Pengalih jendela", Help = "Pratinjau semua jendela dengan kotak cari. Ketik untuk menyaring, Enter untuk pindah.", Get = () => Settings.SwitcherOn, Set = v => { Settings.SwitcherOn = v; Settings.MarkUi("switcherOn"); } });
             mission.Ctls.Add(new Toggle { Label = "Pintasan pengalih jendela", Help = "Ctrl + Alt + W. Matikan bila bentrok dengan app lain.", Get = () => Settings.SwitcherKeys, Set = v => { Settings.SwitcherKeys = v; Settings.MarkUi("switcherKeys"); } });
+            mission.Ctls.Add(new Toggle { Label = "Pindah app langsung (tanpa memilih)", Help = "Ctrl + Alt + Shift + Kanan = app berikutnya, + Kiri = sebelumnya, urutannya tetap seperti Space di macOS. Untuk geser tiga jari: Pengaturan Windows > Touchpad > Gestur lanjutan > geser tiga jari kiri/kanan > Pintasan khusus, lalu rekam pintasan itu.", Get = () => Settings.StepKeys, Set = v => { Settings.StepKeys = v; Settings.MarkUi("stepKeys"); } });
             mission.Ctls.Add(new Info { Label = "Sudut layar", Help = "Pilih Mission Control atau Jendela app ini di Menu bar > Sudut layar.", Value = () => "Menu bar" });
 
             Page clip = AddPage("Clipboard", "\uE8C8");
@@ -565,6 +566,16 @@ namespace Wiios
             clip.Ctls.Add(exBtn);
             clip.Ctls.Add(new Info { Label = "Tambahan saat ini", Value = () => Settings.ClipExclude.Length == 0 ? "Tidak ada" : Settings.ClipExclude });
             clip.Ctls.Add(new Btn { Label = "Hapus semua riwayat", Help = "Termasuk item yang disematkan.", Text = "Hapus sekarang", Act = () => Notify(9), NeedsWiios = true });
+
+            Page look = AddPage("Tampilan bar", "\uE771");
+            look.Ctls.Add(new Segmented { Label = "Gaya menu bar", Help = "Kaca: blur di belakang bar (bawaan). Transparan: hampir tanpa latar, solid saat ada jendela di-maximize. Mengambang: kapsul bulat dengan celah di atas.", ForceWide = true, Options = new[] { "Kaca", "Transparan", "Mengambang" },
+                Get = () => Settings.BarStyle == "clear" ? 1 : Settings.BarStyle == "float" ? 2 : 0,
+                Set = i => { Settings.BarStyle = i == 1 ? "clear" : i == 2 ? "float" : "glass"; Settings.MarkUi("barStyle"); } });
+            look.Ctls.Add(new Info { Label = "Mica", Help = "Tidak tersedia: menu bar memakai jendela alfa per-piksel yang tidak mendukung efek Mica Windows.", Value = () => "Tidak didukung" });
+            look.Ctls.Add(new Toggle { Label = "Crop & Lock", Help = "Ketik crop di pencarian lalu seret kotak di layar: potongan jendela lain tampil sebagai jendela mini yang hidup (klik ganda = ke jendela asal, klik kanan = menu).", Get = () => Settings.CropOn, Set = v => { Settings.CropOn = v; Settings.MarkUi("cropOn"); } });
+            look.Ctls.Add(new Toggle { Label = "Bluetooth di Pusat Kontrol", Help = "Tombol Bluetooth dan daftar perangkat yang sudah dipasangkan (sambung/pasang tetap lewat Windows). Baterai tampil bila Windows menyediakannya.", Get = () => Settings.BtOn, Set = v => { Settings.BtOn = v; Settings.MarkUi("btOn"); } });
+            look.Ctls.Add(new Toggle { Label = "Intip notch: Bluetooth dan mode pesawat", Help = "Notch mengintip saat headset tersambung (dengan baterai bila ada) dan saat mode pesawat atau Bluetooth berubah. Menambah sekitar 5 MB RAM selama menyala.", Get = () => Settings.NotchBt, Set = v => { Settings.NotchBt = v; Settings.MarkUi("notchBt"); } });
+            look.Ctls.Add(new Toggle { Label = "Intip notch: Caps Lock dan Num Lock", Help = "wiios membaca status nyala/mati dua tombol itu 3 kali per detik (tidak ada hook keyboard, tidak membaca tombol lain). Bawaan mati. Berhenti saat game atau layar penuh.", Get = () => Settings.NotchLocks, Set = v => { Settings.NotchLocks = v; Settings.MarkUi("notchLocks"); } });
 
             Page tools = AddPage("Alat bantu", "\uE90F");
             tools.Ctls.Add(new Toggle { Label = "Rak otomatis (Tote)", Help = "Unduhan dan screenshot terbaru masuk ke rak notch, dan unduhan yang berjalan tampil di notch. wiios hanya membaca nama dan ukuran berkas.", Get = () => Settings.ToteOn, Set = v => { Settings.ToteOn = v; Settings.MarkUi("toteOn"); } });

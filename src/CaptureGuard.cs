@@ -18,7 +18,10 @@ namespace Wiios
 
         // Terapkan lalu baca balik: bila Windows menolak (atau diam-diam mengabaikan), pengguna diberi tahu SEKALI,
         // supaya tidak mengira panel sudah tersembunyi dari screen share.
-        public static void Set(IntPtr h, bool hide)
+        public static void Set(IntPtr h, bool hide) { Set(h, hide, true); }
+
+        // warn = false: jendela bantu internal (pemilih warna, pemilih kotak) yang selalu dikecualikan; kegagalannya tidak perlu peringatan.
+        public static void Set(IntPtr h, bool hide, bool warn)
         {
             if (h == IntPtr.Zero) return;
             bool ok = false;
@@ -28,7 +31,7 @@ namespace Wiios
                 ok = SetWindowDisplayAffinity(h, want) && GetWindowDisplayAffinity(h, out got) && got == want;
             }
             catch { ok = false; }
-            if (!ok && hide && !warned)
+            if (!ok && hide && warn && !warned)
             {
                 warned = true;
                 Program.Log(new InvalidOperationException("SetWindowDisplayAffinity gagal atau diabaikan Windows untuk jendela wiios."));

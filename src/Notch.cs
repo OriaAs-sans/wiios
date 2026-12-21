@@ -1182,10 +1182,24 @@ namespace Wiios
             ShowCharge(v == 0);
         }
 
+        // Intip teks umum (Caps Lock, Bluetooth, mode pesawat): memakai tampilan PeekCharge dengan isi sendiri.
+        bool noteMode; string noteT = "", noteS = "";
+
+        public void PeekNote(string title, string sub)
+        {
+            if (!IsHandleCreated || IsDisposed || fsHidden || UserHidden() || !ScreenLive || Quiet.Active) return;
+            if (view == View.Expanded || view == View.PeekDone) return;
+            noteMode = true; noteT = title; noteS = sub;
+            if (view == View.PeekCharge) { peekTimer.Stop(); peekTimer.Start(); Redraw(); return; }
+            ShowPeek(View.PeekCharge, 2200);
+            StartFx();
+        }
+
         void ShowCharge(bool plugged)
         {
             if (!Settings.NotchCharge || !IsHandleCreated || fsHidden || UserHidden()) return;
             if (view == View.Expanded || view == View.PeekDone) return;
+            noteMode = false;
             chargePlugged = plugged;
             float pf = SystemInformation.PowerStatus.BatteryLifePercent;
             chargePct = pf >= 0 && pf <= 1 ? (int)Math.Round(pf * 100) : -1;

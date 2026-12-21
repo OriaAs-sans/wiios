@@ -21,7 +21,10 @@ namespace Wiios
         DdcSession ddc;                                 // kecerahan monitor eksternal (hanya selama panel terbuka)
         readonly List<DdcRow> ddcRows = new List<DdcRow>();
         readonly Timer appTimer = new Timer();          // baca ulang daftar app yang bersuara, hanya saat panel terlihat
-        const int MaxApps = 6;
+        const int MaxApps = 6, MaxBt = 4;
+        List<BtDevice> btList = new List<BtDevice>();   // perangkat Bluetooth yang tampil
+        Action btChanged;
+        bool BtShown() { return Settings.BtOn && Bt.Available; }
         List<WifiNetwork> nets = new List<WifiNetwork>();
         int brightness = -1;
         float volume;
@@ -90,6 +93,7 @@ namespace Wiios
             if (apps != null) { apps.Dispose(); apps = null; }
             if (ddc != null) { ddc.Dispose(); ddc = null; }
             if (Settings.AppVolume && !Quiet.Active) { apps = new AppAudio(this, delegate { RefreshApps(); }); if (apps.Available) appTimer.Start(); }
+            if (Settings.BtOn && btChanged == null) { btChanged = delegate { if (!closing && Visible) Relayout(); }; Bt.Changed += btChanged; Bt.Demand(1); }   // pemantau Bluetooth hanya selama panel terbuka
             if (Settings.DdcOn && !Quiet.Active) ddc = new DdcSession(this, delegate { if (!closing && Visible) Relayout(); });
             openK.Snap(0f); openK.Target = 1f;
             vis = 0f;
@@ -148,6 +152,7 @@ namespace Wiios
             if (apps != null) { apps.Dispose(); apps = null; IconCache.DropSmall(); }
             if (ddc != null) { ddc.Dispose(); ddc = null; }
             ddcRows.Clear();
+            if (btChanged != null) { Bt.Changed -= btChanged; btChanged = null; Bt.Demand(-1); }
             if (hide) Program.ControlCenterClosed();
         }
 
@@ -218,6 +223,9 @@ namespace Wiios
             h += wifi != null && wifi.Available ? (NetRows() + 1) * rowH : rowH; // jaringan + "Jaringan lain"
             h += 14 * S + 24 * S + 38 * S;                              // garis + label suara + slider
             if (brightness >= 0) h += 24 * S + 38 * S;
+            btList = BtShown() && Bt.RadioOn ? Bt.Devices() : new List<BtDevice>();
+            if (btList.Count > MaxBt) btList.RemoveRange(MaxBt, btList.Count - MaxBt);
+            if (BtShown()) h += 14 * S + 32 * S + btList.Count * 30 * S;   // Bluetooth
             BuildDdcRows();
             h += ddcRows.Count * (24 * S + 38 * S);                    // monitor eksternal (DDC/CI)
             if (AppRows() > 0) h += 14 * S + 24 * S + AppRows() * 46 * S + 14 * S;   // volume per app
@@ -297,6 +305,34 @@ namespace Wiios
                 {
                     g.DrawString("Wi-Fi tidak tersedia di PC ini.", small, subB, new RectangleF(pad, y, inner, rowH), one);
                     y += rowH;
+                }
+
+                // --- Bluetooth ---
+                if (BtShown())
+                {
+                    y += 7 * S; g.DrawLine(lp, pad, y, W - pad, y); y += 7 * S;
+                    RectangleF hr = new RectangleF(pad * 0.5f, y, W - pad, 32 * S);
+                    Row(g, hr, "bt:toggle");
+                    Hit hbt = new Hit(); hbt.Id = "bt:toggle"; hbt.R = hr; hits.Add(hbt);
+                    g.DrawString("\uE702", glyph, text, new RectangleF(pad, y, 24 * S, 32 * S), one);
+                    g.DrawString("Bluetooth", bold, text, new RectangleF(pad + 26 * S, y, 140 * S, 32 * S), one);
+                    using (SolidBrush accB = new SolidBrush(Theme.Accent))
+                        g.DrawString(Bt.RadioOn ? "Aktif" : "Mati", small, Bt.RadioOn ? (Brush)accB : subB, new RectangleF(pad, y, inner, 32 * S), right);
+                    y += 32 * S;
+                    for (int i = 0; i < btList.Count; i++)
+                    {
+                        BtDevice d = btList[i];
+                        string bid = "bt:dev:" + i;
+                        RectangleF dr = new RectangleF(pad * 0.5f, y, W - pad, 30 * S);
+                        Row(g, dr, bid);
+                        Hit hd = new Hit(); hd.Id = bid; hd.R = dr; hits.Add(hd);
+                        bool head = d.Category.IndexOf("Headset", StringComparison.OrdinalIgnoreCase) >= 0 || d.Category.IndexOf("Audio", StringComparison.OrdinalIgnoreCase) >= 0;
+                        g.DrawString(head ? "\uE7F6" : "\uE702", glyph, d.Connected ? text : subB, new RectangleF(dr.X + pad * 0.5f, y, 24 * S, 30 * S), one);
+                        g.DrawString(d.Name.Length == 0 ? "Perangkat" : d.Name, d.Connected ? bold : body, d.Connected ? text : subB, new RectangleF(dr.X + pad * 0.5f + 28 * S, y, inner - 130 * S, 30 * S), one);
+                        string st = d.Connected ? (d.Battery >= 0 ? d.Battery + "%" : "Tersambung") : "";
+                        if (st.Length > 0) g.DrawString(st, small, subB, new RectangleF(dr.X, y, dr.Width - pad * 0.5f, 30 * S), right);
+                        y += 30 * S;
+                    }
                 }
 
                 y += 7 * S; g.DrawLine(lp, pad, y, W - pad, y); y += 7 * S;
@@ -478,6 +514,8 @@ namespace Wiios
         void Activate(Hit h, int x)
         {
             if (IsSlider(h.Id)) { drag = h.Id; SetSlider(h.Id, x); return; }
+            if (h.Id == "bt:toggle") { Bt.SetRadio(!Bt.RadioOn); return; }                     // nyalakan/matikan radio (hasil lewat event)
+            if (h.Id.StartsWith("bt:dev:")) { Close2(); Shell.Open("ms-settings:bluetooth"); return; }   // pasang/sambung diserahkan ke Windows
             if (h.Id.StartsWith("app:") && h.Id.EndsWith("-icon"))
             {   // ikon app = bisukan / bunyikan
                 int ai2;
@@ -595,6 +633,7 @@ namespace Wiios
             {
                 anim.Dispose(); rescan.Dispose(); appTimer.Dispose();
                 OutsideClick.Remove(this);
+                if (btChanged != null) { Bt.Changed -= btChanged; btChanged = null; Bt.Demand(-1); }
                 if (wifi != null) wifi.Dispose();
                 if (audio != null) audio.Dispose();
                 if (apps != null) { apps.Dispose(); apps = null; }

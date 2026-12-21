@@ -47,6 +47,10 @@ namespace Wiios
         readonly bool appOnly;
         Font titleFont, hintFont;
         int hot = -1;
+        RectangleF ringCur, ringTo;          // sorotan pilihan: bergeser halus ke kartu terpilih (seperti macOS)
+        bool ringValid;
+        readonly VTimer slide = new VTimer();
+        int accV, accH;                       // akumulasi roda / geseran dua jari (touchpad mengirim langkah kecil)
         float S = 1f;
         bool escGrabbed, everActive, closing;
         int openedAt;
@@ -94,6 +98,7 @@ namespace Wiios
             Opacity = 0;
             Text = "wiios Mission Control";
             fade.Tick += delegate { FadeStep(); };
+            slide.Tick += delegate { SlideStep(); };
         }
 
         // Kumpulkan jendela. false bila tidak ada yang bisa ditampilkan.
@@ -151,12 +156,14 @@ namespace Wiios
             titleFont = new Font("Segoe UI", 12f * S, FontStyle.Regular, GraphicsUnit.Pixel);
             hintFont = new Font("Segoe UI", 13f * S, FontStyle.Regular, GraphicsUnit.Pixel);
             openedAt = Environment.TickCount;
+            lastMouse = PointToClient(Cursor.Position); mouseActive = false;
             Show();
             CaptureGuard.Set(Handle, Settings.HideFromCapture);
             WindowTracker.Activate(Handle);
             escGrabbed = Native.RegisterHotKey(Handle, EscId, 0x4000 /* MOD_NOREPEAT */, 0x1B);   // hanya selama terbuka
             RegisterThumbs();
             LayoutCards();
+            SetHot(hot, true);
             clock.Restart();
             fade.Start();
             Invalidate();
@@ -285,17 +292,15 @@ namespace Wiios
                 string head = switcher ? (filter.Length == 0 ? "Ketik untuk mencari jendela" : "Cari: " + filter + "\u258F") : appOnly ? "Jendela app ini" : "Semua jendela";
                 g.DrawString(head, hintFont, switcher && filter.Length > 0 ? white : dim, new RectangleF(0, 22 * S, ClientSize.Width, 30 * S), mid);
                 if (view.Count == 0) g.DrawString("Tidak ada jendela yang cocok", hintFont, dim, new RectangleF(0, ClientSize.Height / 2f - 15 * S, ClientSize.Width, 30 * S), mid);
+                if (hot >= 0 && ringValid && hot < view.Count)
+                    using (GraphicsPath p = Round(Rectangle.Round(ringCur), 12 * S))
+                    {   // satu sorotan yang bergeser antar kartu
+                        using (SolidBrush hb = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillPath(hb, p);
+                        using (Pen ring = new Pen(Theme.Accent, Math.Max(2f, 3 * S))) g.DrawPath(ring, p);
+                    }
                 for (int i = 0; i < view.Count; i++)
                 {
                     Card c = view[i];
-                    bool h = i == hot;
-                    Rectangle halo = Rectangle.Inflate(c.Box, (int)(10 * S), (int)(10 * S));
-                    halo.Height += (int)(34 * S);
-                    using (GraphicsPath p = Round(halo, 12 * S))
-                    {
-                        if (h) using (SolidBrush hb = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillPath(hb, p);
-                        if (h) using (Pen ring = new Pen(Theme.Accent, Math.Max(2f, 3 * S))) g.DrawPath(ring, p);
-                    }
                     if (c.Thumb == IntPtr.Zero)
                     {   // diminimalkan: kartu pengganti
                         using (GraphicsPath p = Round(c.Box, 8 * S))
@@ -339,9 +344,20 @@ namespace Wiios
         {
             base.OnMouseMove(e);
             if (closing) return;
+            // Hover hanya berlaku setelah mouse benar-benar digeser: gerakan kecil (jari menyentuh touchpad) atau jendela yang baru muncul
+            // di bawah kursor tidak boleh menimpa pilihan awal atau pilihan hasil geseran/panah.
+            if (!mouseActive)
+            {
+                if (Math.Abs(e.X - lastMouse.X) + Math.Abs(e.Y - lastMouse.Y) < 8) return;
+                mouseActive = true;
+            }
             int h = HitCard(e.Location);
-            if (h != hot) { hot = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
+            if (h >= 0 && h != hot) SetHot(h);   // kursor di area kosong: pilihan tetap, tidak dihapus
         }
+
+        Point lastMouse;
+        bool mouseActive;
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -372,12 +388,61 @@ namespace Wiios
                 case Keys.Back: if (switcher && filter.Length > 0) { filter = filter.Substring(0, filter.Length - 1); ApplyFilter(); } return true;
                 case Keys.Enter: if (hot >= 0) Pick(hot); else if (n == 1) Pick(0); return true;
                 case Keys.Space: if (switcher) return base.ProcessCmdKey(ref msg, keyData); if (hot >= 0) Pick(hot); return true;
-                case Keys.Right: case Keys.Tab: hot = hot < 0 ? 0 : (hot + 1) % n; Invalidate(); return true;
-                case Keys.Left: case Keys.Shift | Keys.Tab: hot = hot < 0 ? n - 1 : (hot - 1 + n) % n; Invalidate(); return true;
-                case Keys.Down: hot = hot < 0 ? 0 : Math.Min(n - 1, hot + RowLen()); Invalidate(); return true;
-                case Keys.Up: hot = hot < 0 ? 0 : Math.Max(0, hot - RowLen()); Invalidate(); return true;
+                case Keys.Right: case Keys.Tab: SetHot(hot < 0 ? 0 : (hot + 1) % n); return true;
+                case Keys.Left: case Keys.Shift | Keys.Tab: SetHot(hot < 0 ? n - 1 : (hot - 1 + n) % n); return true;
+                case Keys.Down: SetHot(hot < 0 ? 0 : Math.Min(n - 1, hot + RowLen())); return true;
+                case Keys.Up: SetHot(hot < 0 ? 0 : Math.Max(0, hot - RowLen())); return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        Rectangle Halo(Card c)
+        {
+            Rectangle halo = Rectangle.Inflate(c.Box, (int)(10 * S), (int)(10 * S));
+            halo.Height += (int)(34 * S);
+            return halo;
+        }
+
+        // Pilihan berpindah: sorotan bergeser halus (snap = tanpa animasi, mis. setelah tata letak berubah).
+        void SetHot(int i, bool snap)
+        {
+            hot = i;
+            if (i < 0 || i >= view.Count) { ringValid = false; slide.Stop(); Invalidate(); return; }
+            ringTo = Halo(view[i]);
+            if (!ringValid || snap) { ringCur = ringTo; ringValid = true; slide.Stop(); }
+            else slide.Start();
+            Invalidate();
+        }
+
+        void SetHot(int i) { SetHot(i, false); }
+
+        void SlideStep()
+        {
+            float k = 1f - (float)Math.Exp(-slide.Dt * 18f);   // pendekatan eksponensial: cepat di awal, lembut di akhir
+            ringCur = new RectangleF(ringCur.X + (ringTo.X - ringCur.X) * k, ringCur.Y + (ringTo.Y - ringCur.Y) * k,
+                                     ringCur.Width + (ringTo.Width - ringCur.Width) * k, ringCur.Height + (ringTo.Height - ringCur.Height) * k);
+            if (Math.Abs(ringTo.X - ringCur.X) < 0.5f && Math.Abs(ringTo.Y - ringCur.Y) < 0.5f && Math.Abs(ringTo.Width - ringCur.Width) < 0.5f) { ringCur = ringTo; slide.Stop(); }
+            Invalidate();
+        }
+
+        // Roda mouse atau geseran dua jari di touchpad: pilihan bergeser ke kartu berikutnya/sebelumnya (tanpa memantau input global:
+        // pesan ini hanya diterima jendela ini selagi terbuka dan kursor di atasnya).
+        void Nudge(ref int acc, int delta, int sign)
+        {
+            acc += delta * sign;
+            int steps = acc / 40;   // touchpad mengirim langkah kecil: satu kartu per ~40 satuan
+            if (steps == 0 || view.Count == 0 || closing) return;
+            acc -= steps * 40;
+            steps = Math.Max(-3, Math.Min(3, steps));
+            int n = view.Count;
+            int to = hot < 0 ? (steps > 0 ? 0 : n - 1) : Math.Max(0, Math.Min(n - 1, hot + steps));
+            SetHot(to);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            Nudge(ref accV, e.Delta, -1);   // roda ke atas = kartu sebelumnya
         }
 
         // Esc: di pengalih, pertama menghapus teks cari, baru menutup.
@@ -405,9 +470,9 @@ namespace Wiios
                     || c.Title.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0
                     || c.Exe.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0;
             });
-            hot = filter.Length > 0 && view.Count > 0 ? 0 : (view.Count > 1 ? 1 : (view.Count == 1 ? 0 : -1));
+            int nh = filter.Length > 0 && view.Count > 0 ? 0 : (view.Count > 1 ? 1 : (view.Count == 1 ? 0 : -1));
             LayoutCards();
-            Invalidate();
+            SetHot(nh, true);
         }
 
         int RowLen()
@@ -420,7 +485,8 @@ namespace Wiios
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0312 && m.WParam.ToInt32() == EscId) { EscPressed(); return; }   // WM_HOTKEY: Esc walau fokus belum sampai
+            if (m.Msg == 0x0312 && m.WParam.ToInt32() == EscId) { EscPressed(); return; }
+            if (m.Msg == 0x020E) { Nudge(ref accH, (short)((m.WParam.ToInt64() >> 16) & 0xFFFF), 1); m.Result = IntPtr.Zero; return; }   // WM_MOUSEHWHEEL: geser ke kanan = kartu berikutnya   // WM_HOTKEY: Esc walau fokus belum sampai
             if (m.Msg == 0x0006) { if ((m.WParam.ToInt32() & 0xFFFF) != 0) everActive = true; }   // WM_ACTIVATE
             base.WndProc(ref m);
         }
@@ -453,7 +519,7 @@ namespace Wiios
             foreach (Card c in cards)
                 if (c.Thumb != IntPtr.Zero) { try { Native.DwmUnregisterThumbnail(c.Thumb); } catch { } c.Thumb = IntPtr.Zero; }
             if (escGrabbed && IsHandleCreated) { Native.UnregisterHotKey(Handle, EscId); escGrabbed = false; }
-            fade.Stop();
+            fade.Stop(); slide.Stop();
             if (current == this) current = null;
         }
 
@@ -462,7 +528,7 @@ namespace Wiios
             if (disposing)
             {
                 Cleanup();
-                fade.Dispose();
+                fade.Dispose(); slide.Dispose();
                 if (titleFont != null) titleFont.Dispose();
                 if (hintFont != null) hintFont.Dispose();
             }

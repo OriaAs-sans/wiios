@@ -571,8 +571,17 @@ namespace Wiios
             TextR(g, levelValue.ToString(), vT12, mute ? W(102) : W(242), new RectangleF(lay.Right - 48 * S, cy - 10 * S, 34 * S, 20 * S));
         }
 
+        void DrawPeekNote(Graphics g, RectangleF lay)
+        {
+            float cy = lay.Y + lay.Height / 2f;
+            float sw = TextW(noteS, vT12);
+            TextL(g, Fit(noteT, vT12, lay.Width - 40 * S - sw - 8 * S), vT12, W(242), new RectangleF(lay.X + 16 * S, cy - 10 * S, lay.Width - 32 * S - sw - 8 * S, 20 * S));
+            TextR(g, noteS, vT12, W(158), new RectangleF(lay.Right - 16 * S - sw - 2, cy - 10 * S, sw + 2, 20 * S));
+        }
+
         void DrawPeekCharge(Graphics g, RectangleF lay)
         {
+            if (noteMode) { DrawPeekNote(g, lay); return; }
             float cy = lay.Y + lay.Height / 2f;
             bool low = !chargePlugged && chargePct >= 0 && chargePct <= 20;
             float x = lay.X + 14 * S;

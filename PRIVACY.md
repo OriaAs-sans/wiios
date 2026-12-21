@@ -35,6 +35,9 @@ Entri "saat login": nilai `wiios` di `HKCU\Software\Microsoft\Windows\CurrentVer
 - **Pratinjau jendela** (Mission Control, pengalih jendela, Dock): gambar jendela hanya ditampilkan di jendela wiios sendiri
   lewat DWM, tidak disimpan.
 - **Rak otomatis (Tote)**: nama dan ukuran berkas baru di folder Unduhan dan `Pictures\Screenshots` (bukan isinya).
+- **Crop & Lock**: gambar potongan jendela hanya tampil di jendela mini wiios (DWM), tidak disimpan.
+- **Bluetooth**: nama perangkat terpasang, status sambung, dan baterai (bila ada), hanya di memori dan di layar.
+- **Intip Caps/Num Lock** (opsional): hanya status nyala/mati dua tombol itu yang dibaca, tidak disimpan.
 - **Tata jendela**: posisi dan ukuran lama jendela, agar bisa dikembalikan.
 - **Daftar volume per app dan monitor eksternal**: nama app yang sedang bersuara dan nilai kecerahan monitor, hanya selama
   Pusat Kontrol terbuka.

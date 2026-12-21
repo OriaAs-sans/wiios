@@ -164,6 +164,11 @@ namespace Wiios
         }
 
         // Dipanggil Program setelah Theme.Refresh: bar tambahan digambar ulang dengan warna tema baru.
+        public static void ApplyBarStyle()
+        {
+            foreach (MenuBar b in bars.ToArray()) if (!b.IsDisposed) { try { b.ApplyStyle(); } catch (Exception ex) { Program.Log(ex); } }
+        }
+
         public static void RedrawBars()
         {
             foreach (MenuBar b in bars.ToArray()) if (!b.IsDisposed) { try { b.Redraw(); } catch (Exception ex) { Program.Log(ex); } }

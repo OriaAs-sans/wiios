@@ -37,6 +37,12 @@ pin / lepas pin, keluar.
 
 Bar dan dock otomatis bersembunyi saat ada aplikasi layar penuh (video, game).
 
+**Baru di 1.4** (analisis keamanan di [docs/keamanan](docs/keamanan)):
+- **Crop & Lock:** ketik crop di pencarian, seret kotak di layar, dan potongan jendela lain tampil sebagai jendela mini yang hidup.
+- **Bluetooth** di Pusat Kontrol (tombol radio dan daftar perangkat terpasang, baterai bila tersedia) serta intip notch saat headset tersambung dan saat mode pesawat berubah.
+- **Intip Caps Lock dan Num Lock** di notch (opt-in, bawaan mati).
+- **Gaya menu bar:** Kaca (bawaan), Transparan, atau Mengambang (Pengaturan > Tampilan bar).
+
 **Baru di 1.3** (analisis keamanan di [docs/keamanan](docs/keamanan)):
 - **Panel wiios tidak tampil di tangkap layar dan screen share** (pencarian, clipboard, notch). Bisa dimatikan.
 - **Jaga layar menyala lebih pintar:** aturan jam harian, selama app tertentu berjalan, dan saat charger dicolok, di Pengaturan > Fokus & daya.
